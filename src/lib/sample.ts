@@ -19,11 +19,11 @@ function rng(seed: number) {
 const ROSTER: [string, Role, string[]][] = [
   ["Brick", "T", ["Reinhardt", "Winston", "Sigma", "Domina", "Hazard"]],
   ["Halo", "T", ["D.Va", "Winston", "Ramattra", "Hazard", "Sigma"]],
-  ["Vesper", "D", ["Tracer", "Emre", "Genji", "Cassidy", "Hudson", "Ashe"]],
+  ["Vesper", "D", ["Tracer", "Emre", "Genji", "Cassidy", "Sierra", "Ashe"]],
   ["Kito", "D", ["Sojourn", "Ashe", "Cassidy", "Widowmaker", "Freja"]],
-  ["Ryn", "D", ["Genji", "Tracer", "Sombra", "Anran", "Vendetta"]],
+  ["Ryn", "D", ["Genji", "Tracer", "Shion", "Anran", "Vendetta"]],
   ["Mako", "D", ["Mei", "Junkrat", "Echo", "Soldier: 76", "Cassidy"]],
-  ["Pax", "S", ["Lúcio", "Juno", "Wuyang", "Brigitte"]],
+  ["Pax", "S", ["Lúcio", "Juno", "Wuyang", "Brigitte", "Sombra"]],
   ["Lumen", "S", ["Kiriko", "Ana", "Mizuki", "Baptiste"]],
   ["Sable", "S", ["Ana", "Baptiste", "Zenyatta", "Illari"]],
 ];
@@ -33,16 +33,16 @@ const ARCHETYPES: [string, string[]][] = [
   ["Rein brawl", ["Reinhardt", "Cassidy", "Mei", "Lúcio", "Kiriko"]],
   ["Sigma poke", ["Sigma", "Ashe", "Sojourn", "Baptiste", "Ana"]],
   ["Domina rush", ["Domina", "Junkrat", "Sojourn", "Juno", "Mizuki"]],
-  ["Hazard dive", ["Hazard", "Tracer", "Sombra", "Wuyang", "Kiriko"]],
+  ["Hazard dive", ["Hazard", "Tracer", "Shion", "Wuyang", "Kiriko"]],
 ];
 const ENEMY_ARCH: string[][] = [
   ["Winston", "Tracer", "Genji", "Kiriko", "Lúcio"],
-  ["D.Va", "Tracer", "Sombra", "Juno", "Kiriko"],
+  ["D.Va", "Tracer", "Sierra", "Sombra", "Kiriko"],
   ["Sigma", "Ashe", "Widowmaker", "Baptiste", "Ana"],
   ["Domina", "Sojourn", "Anran", "Juno", "Mizuki"],
   ["Reinhardt", "Cassidy", "Mei", "Lúcio", "Brigitte"],
   ["Hazard", "Freja", "Emre", "Wuyang", "Kiriko"],
-  ["Ramattra", "Junkrat", "Hudson", "Lúcio", "Ana"],
+  ["D.Mon", "Junkrat", "Shion", "Doctrine", "Ana"],
 ];
 const BANNABLE = ["Sombra", "Ana", "Hazard", "Widowmaker", "Tracer", "Domina", "Kiriko", "Mei", "Lúcio", "Sojourn", "Wuyang", "Cassidy", "Reinhardt"];
 
