@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
 import { Button, cx, Input, Kbd, Label, Seg, Select } from "../components/ui";
+import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
-import { canDraw, deriveResult, payloadSummary, pointRows } from "../lib/score";
+import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
 import { seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Attack, Game, Priority, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
@@ -102,7 +103,7 @@ export function SeriesEditor({ seriesId, onClose }: { seriesId: string; onClose:
       <div className="scroll-y min-h-0 flex-1 px-4 py-4">
         <div className="flex flex-col gap-4">
           {/* Series fields */}
-          <div className="grid grid-cols-[150px_150px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
+          <div className="grid grid-cols-[124px_136px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
             <div className="flex flex-col gap-1.5">
               <Label>Type</Label>
               <Seg
@@ -235,7 +236,7 @@ function MapTab({ g, i, active, onClick }: { g: Game; i: number; active: boolean
         style={{ background: `${c}1f`, color: c, borderColor: `${c}55` }}
         title={g.map}
       >
-        <span className="truncate">{g.map || "Map"}</span>
+        <span className="truncate">{g.map ? shortMap(g.map, def) : "Map"}</span>
       </span>
       <span className="truncate px-0.5 text-[11px] text-sub">{i + 1} · {active ? "Editing" : g.result || "–"}</span>
       <span className="h-[3px] rounded" style={{ background: bar }} />
@@ -262,9 +263,13 @@ function ResultBtn({ r, on, onClick }: { r: Result; on: boolean; onClick: () => 
   );
 }
 
-function WL({ value, onChange }: { value: "W" | "L" | ""; onChange: (v: "W" | "L" | "") => void }) {
+const CHIP_OFF = "border-line bg-card text-sub hover:bg-muted";
+const CHIP_GOOD = "border-good bg-good-bg text-good";
+const CHIP_BAD = "border-bad bg-bad-bg text-bad";
+
+function WL({ value, onChange, fill }: { value: "W" | "L" | ""; onChange: (v: "W" | "L" | "") => void; fill?: boolean }) {
   return (
-    <div className="flex gap-1">
+    <div className={cx("flex gap-1", fill && "[&>button]:flex-1")}>
       {(["W", "L"] as const).map((r) => (
         <button
           key={r}
@@ -272,9 +277,9 @@ function WL({ value, onChange }: { value: "W" | "L" | ""; onChange: (v: "W" | "L
           onClick={() => onChange(value === r ? "" : r)}
           className={cx(
             "h-[28px] min-w-[36px] rounded-md border text-[12px] font-semibold",
-            value !== r && "border-line bg-card text-sub hover:bg-muted",
-            value === r && r === "W" && "border-good bg-good-bg text-good",
-            value === r && r === "L" && "border-bad bg-bad-bg text-bad",
+            value !== r && CHIP_OFF,
+            value === r && r === "W" && CHIP_GOOD,
+            value === r && r === "L" && CHIP_BAD,
           )}
         >
           {r}
@@ -296,32 +301,25 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
       x.points = list;
       x.points = x.points.slice(0, pointRows(x, scoring));
     });
+    const cols = scoring === "control" ? CONTROL_WIN * 2 - 1 : FLASH_WIN * 2 - 1;
     return (
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {rows.map((p, i) => (
-          <div key={i} className="flex h-[34px] items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="w-[56px] shrink-0 text-sub">{scoring === "control" ? "Round" : "Point"} {i + 1}</span>
-              {scoring === "control" ? (
-                <Select value={p.point} onChange={(e) => setRow(i, { point: e.target.value })} className="h-[28px] w-[150px]">
-                  {points.map((pt) => <option key={pt} value={pt}>{pt}</option>)}
-                  {p.point && !points.includes(p.point) && <option value={p.point}>{p.point}</option>}
-                </Select>
-              ) : (
-                <Select value={p.point} onChange={(e) => setRow(i, { point: e.target.value })} className="h-[28px] w-[150px]">
-                  <option value="">Point</option>
-                  {points.map((pt) => <option key={pt} value={pt}>{pt}</option>)}
-                </Select>
-              )}
-            </span>
-            <WL value={p.result} onChange={(v) => setRow(i, { result: v, point: p.point || rows[i].point })} />
+          <div key={i} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line p-1.5">
+            <span className="text-[11px] font-medium text-sub">{scoring === "control" ? "Round" : "Point"} {i + 1}</span>
+            <Select value={p.point} onChange={(e) => setRow(i, { point: e.target.value })} className="h-[28px] w-full appearance-none !px-1 text-center text-[12px]" title={p.point || undefined}>
+              {scoring === "flashpoint" && <option value="">Point</option>}
+              {points.map((pt) => <option key={pt} value={pt}>{pt}</option>)}
+              {p.point && !points.includes(p.point) && <option value={p.point}>{p.point}</option>}
+            </Select>
+            <WL value={p.result} onChange={(v) => setRow(i, { result: v, point: p.point || rows[i].point })} fill />
           </div>
         ))}
       </div>
     );
   }
   if (scoring === "push") {
-    const side = (label: string, m: number | null, full: boolean, setM: (v: number | null) => void, setFull: (b: boolean) => void) => (
+    const side = (label: string, m: number | null, full: boolean, setM: (v: number | null) => void, setFull: (b: boolean) => void, on: string) => (
       <div className="flex flex-col gap-1.5">
         <Label>{label} (m)</Label>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -329,7 +327,7 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
           <button
             type="button"
             onClick={() => setFull(!full)}
-            className={cx("h-[34px] rounded-md border px-3 text-[12px] font-medium", full ? "border-primary bg-primary text-primary-fg" : "border-line bg-card text-fg2 hover:bg-muted")}
+            className={cx("h-[34px] rounded-md border px-3 text-[12px] font-semibold", full ? on : CHIP_OFF)}
           >
             Full push
           </button>
@@ -338,13 +336,13 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
     );
     return (
       <div className="grid grid-cols-2 gap-4">
-        {side("Us", g.pushUs, g.pushUsFull, (v) => edit((x) => (x.pushUs = v)), (b) => edit((x) => (x.pushUsFull = b)))}
-        {side("Them", g.pushThem, g.pushThemFull, (v) => edit((x) => (x.pushThem = v)), (b) => edit((x) => (x.pushThemFull = b)))}
+        {side("Us", g.pushUs, g.pushUsFull, (v) => edit((x) => (x.pushUs = v)), (b) => edit((x) => (x.pushUsFull = b)), CHIP_GOOD)}
+        {side("Them", g.pushThem, g.pushThemFull, (v) => edit((x) => (x.pushThem = v)), (b) => edit((x) => (x.pushThemFull = b)), CHIP_BAD)}
       </div>
     );
   }
   const sum = payloadSummary(g);
-  const attack = (label: string, a: Attack, set: (fn: (a: Attack) => void) => void) => (
+  const attack = (label: string, a: Attack, set: (fn: (a: Attack) => void) => void, on: string) => (
     <div className="flex flex-col gap-2 rounded-lg border border-line p-2.5">
       <span className="text-[12px] font-medium text-sub">{label}</span>
       <div className="flex items-center gap-2">
@@ -355,7 +353,7 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
               key={c}
               type="button"
               onClick={() => set((x) => { x.caps = x.caps === i + 1 ? i : i + 1; if (x.caps >= 3) x.meters = null; })}
-              className={cx("h-[28px] w-[34px] rounded-md border text-[12px] font-semibold", a.caps > i ? "border-primary bg-primary text-primary-fg" : "border-line bg-card text-sub hover:bg-muted")}
+              className={cx("h-[28px] w-[36px] rounded-md border text-[12px] font-semibold", a.caps > i ? on : CHIP_OFF)}
             >
               {c}
             </button>
@@ -375,8 +373,8 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-4">
-        {attack("Us", g.us, (fn) => edit((x) => fn(x.us)))}
-        {attack("Them", g.them, (fn) => edit((x) => fn(x.them)))}
+        {attack("Us", g.us, (fn) => edit((x) => fn(x.us)), CHIP_GOOD)}
+        {attack("Them", g.them, (fn) => edit((x) => fn(x.them)), CHIP_BAD)}
       </div>
       <div className={cx("h-4 text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.res ? sum.text : ""}</div>
     </div>

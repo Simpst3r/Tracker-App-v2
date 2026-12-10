@@ -1,8 +1,9 @@
-import { Copy, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { MapBanner, MapTag, Portrait } from "../components/art";
+import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
+import { LineupDetail, ScoreDetail } from "../components/ScoreDetail";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, cx, Label, PageHead, ResultChip, Seg, Select, TagChip } from "../components/ui";
+import { Button, Card, CopyButton, cx, Label, PageHead, ResultChip, Seg, Select, SidePanel, TagChip } from "../components/ui";
 import { scoreLine } from "../lib/score";
 import { today } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -35,21 +36,21 @@ export function ReviewPage() {
         title="Review queue"
         right={<Seg value={tab} onChange={(v) => { setTab(v); setSel(null); }} options={[{ value: "open", label: `Open · ${open}` }, { value: "done", label: `Done · ${data.reviews.length - open}` }]} />}
       />
-      <div className={cx("grid min-h-0 flex-1 items-start gap-4", cur ? "grid-cols-[minmax(0,1fr)_420px]" : "grid-cols-1")}>
-        <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1">
+        <Card className="flex max-h-full min-h-0 flex-1 flex-col self-start overflow-hidden">
           <div className="scroll-y min-h-0">
             <table className="t">
-              <colgroup><col style={{ width: 96 }} /><col /><col style={{ width: 130 }} /><col style={{ width: "18%" }} /><col style={{ width: 80 }} /><col style={{ width: 100 }} /><col style={{ width: 66 }} /></colgroup>
+              <colgroup><col style={{ width: 96 }} /><col /><col style={{ width: 130 }} /><col style={{ width: "18%" }} /><col style={{ width: 80 }} /><col style={{ width: 120 }} /><col style={{ width: 66 }} /></colgroup>
               <thead><tr><th>Priority</th><th>Map</th><th>Event</th><th>Team</th><th>Date</th><th>For</th><th className="c">Notes</th></tr></thead>
               <tbody>
                 {rows.map(({ r, g, s }) => (
-                  <tr key={r.id} className={cx("click", sel === r.id && "sel")} onClick={() => setSel(r.id)}>
+                  <tr key={r.id} className={cx("click", sel === r.id && "sel")} onClick={() => setSel(sel === r.id ? null : r.id)}>
                     <td><span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", PRI_CLS[r.priority])}>{r.priority}</span></td>
                     <td><MapTag map={g.map || "No map"} /></td>
                     <td><TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} /></td>
                     <td className="font-medium">{s.opponent}</td>
                     <td className="text-fg2">{fmtDate(s.date, false)}</td>
-                    <td className="text-fg2">{r.forWho}</td>
+                    <td className="text-fg2"><ForWho name={r.forWho} /></td>
                     <td className="c text-sub">{r.notes.length || "–"}</td>
                   </tr>
                 ))}
@@ -58,9 +59,22 @@ export function ReviewPage() {
             </table>
           </div>
         </Card>
-        {cur && <Panel r={cur} onClose={() => setSel(null)} />}
+        <SidePanel open={!!cur} width={440}>
+          {cur && <Panel r={cur} onClose={() => setSel(null)} />}
+        </SidePanel>
       </div>
     </>
+  );
+}
+
+function ForWho({ name }: { name: string }) {
+  const { data } = useTeam();
+  const p = data.players.find((x) => x.name === name);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {p ? <RoleIcon role={p.role} size={14} /> : null}
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
 
@@ -95,23 +109,24 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div className="flex items-center gap-2">
           <ResultChip res={g.result} text={g.result ? { W: "Win", L: "Loss", D: "Draw" }[g.result] : "–"} />
-          {score && <span className="truncate text-fg2">{score}</span>}
+          {score && (scoring === "control" || scoring === "flashpoint") && <span className="truncate font-medium text-fg2">{score}</span>}
           <Select value={r.priority} onChange={(e) => edit((x) => (x.priority = e.target.value as Priority))} className="ml-auto h-[28px] w-[100px]">
             <option>High</option><option>Medium</option><option>Low</option>
           </Select>
         </div>
-        <div className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2">
-          <Label>Us</Label>
-          <span className="flex gap-1">{g.ours.map((x, i) => x.heroes[0] ? <Portrait key={i} hero={x.heroes[0]} size={28} /> : null)}</span>
-          <span className="flex items-center gap-1 text-[12px] text-sub">Ban {g.ourBan ? <Portrait hero={g.ourBan} size={24} /> : "–"}</span>
-          <Label>Them</Label>
-          <span className="flex gap-1">{g.theirs.map((x, i) => x.heroes[0] ? <Portrait key={i} hero={x.heroes[0]} size={28} /> : null)}</span>
-          <span className="flex items-center gap-1 text-[12px] text-sub">Ban {g.theirBan ? <Portrait hero={g.theirBan} size={24} /> : "–"}</span>
+        <div className="flex flex-col gap-1.5">
+          <Label>{scoring === "payload" ? "Checkpoints" : scoring === "push" ? "Push distance" : scoring === "control" ? "Rounds" : "Points"}</Label>
+          <ScoreDetail g={g} scoring={scoring} />
+        </div>
+        <LineupDetail g={g} />
+        <div className="grid grid-cols-2 gap-3">
+          <span className="flex h-[30px] items-center gap-2 text-[12px] text-sub">Our ban {g.ourBan ? <><Portrait hero={g.ourBan} size={24} /><span className="truncate text-fg2">{g.ourBan}</span></> : "–"}</span>
+          <span className="flex h-[30px] items-center gap-2 text-[12px] text-sub">Their ban {g.theirBan ? <><Portrait hero={g.theirBan} size={24} /><span className="truncate text-fg2">{g.theirBan}</span></> : "–"}</span>
         </div>
         <div className="flex h-[34px] items-center gap-2">
           <Label className="w-[44px]">Replay</Label>
           <span className="flex-1 truncate font-mono text-[13px]">{g.replay || <span className="font-sans text-faint">No code</span>}</span>
-          <Button size="sm" disabled={!g.replay} onClick={() => void navigator.clipboard?.writeText(g.replay)}><Copy size={13} />Copy</Button>
+          <CopyButton text={g.replay} label="Copy" title="Copy replay code" />
         </div>
         <div className="flex h-[30px] items-center gap-2 text-[12px] text-sub">
           <span>Requested by</span>

@@ -15,6 +15,7 @@ export interface ModeDef {
 
 export interface MapDef {
   name: string;
+  short?: string; // shown in the match log
   mode: string;
   points: string[]; // Control / Flashpoint point names
   art?: string; // data URL

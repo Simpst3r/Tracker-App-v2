@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Portrait } from "../components/art";
-import { ModeBoard } from "../components/Board";
+import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { HeroPicker } from "../components/pickers";
 import { Button, Card, CardHead, cx, Empty, Input, PageHead, Pct, RecText, WLBar } from "../components/ui";
@@ -64,7 +64,7 @@ export function CompsPage() {
           </div>
         </Card>
         <Card className="flex min-h-0 flex-col overflow-hidden">
-          {cur ? <Detail e={cur} onName={(heroes) => newComp(heroes)} /> : <Empty className="flex-1">Play some maps or add a comp</Empty>}
+          {cur ? <Detail key={cur.key} e={cur} onName={(heroes) => newComp(heroes)} /> : <Empty className="flex-1">Play some maps or add a comp</Empty>}
         </Card>
       </div>
     </>
@@ -90,10 +90,13 @@ function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: (
 function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void }) {
   const { update } = useTeam();
   const [pick, setPick] = useState<number | null>(null);
+  const [map, setMap] = useState<string | null>(null);
+  const onMap = map && e.list.some((v) => v.g.map === map) ? map : null;
+  const against = onMap ? e.list.filter((v) => v.g.map === onMap) : e.list;
   const editComp = (fn: (c: { name: string; heroes: string[] }) => void) => update((d) => { const c = d.comps.find((x) => x.id === e.compId); if (c) fn(c); });
-  const lineups = [...groupRec(e.list, (v) => (theirStart(v.g).length === 5 ? lineupKey(theirStart(v.g)) : null)).entries()]
+  const lineups = [...groupRec(against, (v) => (theirStart(v.g).length === 5 ? lineupKey(theirStart(v.g)) : null)).entries()]
     .map(([k, rec]) => ({ heroes: k.split(" · "), rec })).sort(byPct).slice(0, 8);
-  const trios = [...groupRec(e.list, (v) => triosOf(theirStart(v.g))).entries()]
+  const trios = [...groupRec(against, (v) => triosOf(theirStart(v.g))).entries()]
     .filter(([, r]) => r.n >= 2).map(([k, rec]) => ({ heroes: k.split(" · "), rec })).sort(byPct).slice(0, 8);
 
   return (
@@ -135,9 +138,10 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
         <div className="flex flex-col gap-2">
           <span className="text-[12px] text-sub">By map · best first</span>
-          <ModeBoard vs={e.list} />
+          <ModeBoard vs={e.list} sel={onMap} onPick={setMap} />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <AgainstHead title="Against" map={onMap} onClear={() => setMap(null)} />
+        <div className="-mt-3 grid grid-cols-2 gap-4">
           <Groups title="Against enemy lineups" rows={lineups} />
           <Groups title="Against enemy trios · 2+ maps" rows={trios} />
         </div>

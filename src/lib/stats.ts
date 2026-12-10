@@ -185,31 +185,32 @@ export function objectives(vs: View[], scoring: string, points: string[]): Objec
 
 /* ---------- worth a look ---------- */
 
-export interface Flag { rule: string; text: string }
+/** rule = panel label, text = panel detail, short = tile text. */
+export interface Flag { rule: string; text: string; short: string }
 
 export function worthFlags(mapViews: View[], rules: WorthRules): Flag[] {
   const out: Flag[] = [];
   const r = record(mapViews);
   if (rules.lowPct.on && r.n >= rules.lowPct.min && pct(r) <= rules.lowPct.pct)
-    out.push({ rule: "Low win %", text: `Won ${r.w} of ${r.n}` });
+    out.push({ rule: "Low win %", text: `Won ${r.w} of ${r.n}`, short: `Low win %` });
   if (rules.streak.on && rules.streak.n > 0) {
     const last = mapViews.slice(-rules.streak.n);
     if (last.length === rules.streak.n && last.every((v) => v.g.result === "L"))
-      out.push({ rule: "Losing streak", text: `Lost last ${rules.streak.n}` });
+      out.push({ rule: "Losing streak", text: `Lost last ${rules.streak.n}`, short: `Lost last ${rules.streak.n}` });
   }
   if (rules.dropping.on) {
     const cut = addDays(today(), -rules.dropping.days);
     const before = record(mapViews.filter((v) => v.date < cut));
     const recent = record(mapViews.filter((v) => v.date >= cut));
     if (before.n >= 3 && recent.n >= 3 && pct(before) - pct(recent) >= rules.dropping.drop)
-      out.push({ rule: "Dropping", text: `Was ${pct(before)}%, now ${pct(recent)}%` });
+      out.push({ rule: "Dropping", text: `Was ${pct(before)}%, now ${pct(recent)}%`, short: `Dropping` });
   }
   if (rules.problemHero.on) {
     const recs = groupRec(mapViews, (v) => enemyHeroes(v.g));
     const worst = [...recs.entries()]
-      .filter(([, x]) => x.n >= rules.problemHero.min && pct(x) < rules.problemHero.pct)
+      .filter(([, x]) => x.n >= rules.problemHero.min && pct(x) <= rules.problemHero.pct)
       .sort((a, b) => pct(a[1]) - pct(b[1]) || b[1].n - a[1].n)[0];
-    if (worst) out.push({ rule: "Problem hero", text: `Lose vs ${worst[0]} ${fmtWL(worst[1])}` });
+    if (worst) out.push({ rule: "Problem hero", text: `Lose vs ${worst[0]} ${fmtWL(worst[1])}`, short: `vs ${worst[0]}` });
   }
   return out;
 }

@@ -4,7 +4,7 @@ import { initials, MapBanner, ModeIcon, Portrait, RoleIcon } from "../components
 import { fmtDate } from "../components/pickers";
 import { Button, Card, cx, Input, Label, PageHead, Seg, Select } from "../components/ui";
 import * as be from "../lib/backend";
-import { ROLE_NAMES, TAG_SWATCHES } from "../lib/defaults";
+import { ROLE_NAMES, shortMap, TAG_SWATCHES } from "../lib/defaults";
 import { pickImage } from "../lib/image";
 import { useStore } from "../lib/store";
 import type { Config, Role, Scoring } from "../lib/types";
@@ -273,8 +273,8 @@ function MapsModes() {
               </Row>
             )}
           </div>
-          <div className="grid grid-cols-[72px_190px_minmax(0,1fr)_56px_28px] items-center gap-x-3 gap-y-2">
-            <Label>Art</Label><Label>Map</Label><Label>{named ? "Point names" : "Points"}</Label><Label>In pool</Label><span />
+          <div className="grid grid-cols-[72px_170px_96px_minmax(0,1fr)_56px_28px] items-center gap-x-3 gap-y-2">
+            <Label>Art</Label><Label>Map</Label><Label>Short name</Label><Label>{named ? "Point names" : "Points"}</Label><Label>In pool</Label><span />
             {maps.map((x) => (
               <MapRow key={x.name} name={x.name} named={!!named} scoring={m.scoring} rename={renameMap} setMap={setMap} />
             ))}
@@ -317,6 +317,7 @@ function MapRow({ name, named, scoring, rename, setMap }: {
         <MapBanner map={name} className="flex h-8 w-16 items-center justify-center text-[10px] font-semibold text-white">{x.art ? "" : initials(name)}</MapBanner>
       </button>
       <Input value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+      <Input value={x.short ?? ""} placeholder={shortMap(name)} maxLength={12} onChange={(e) => setMap(name, (y) => (y.short = e.target.value.trim() ? e.target.value : undefined))} className="px-2" />
       <div className="flex min-w-0 items-center gap-1.5">
         {named ? (
           <>
@@ -510,9 +511,6 @@ function Legend() {
   const L = cfg.legend, W = cfg.worth;
   const setL = (p: Partial<Config["legend"]>) => setCfg((c) => ({ ...c, legend: { ...c.legend, ...p } }));
   const setW = <K extends keyof Config["worth"]>(k: K, p: Partial<Config["worth"][K]>) => setCfg((c) => ({ ...c, worth: { ...c.worth, [k]: { ...c.worth[k], ...p } } }));
-  const Toggle = ({ on, onChange }: { on: boolean; onChange: (b: boolean) => void }) => (
-    <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />
-  );
   return (
     <div className="flex flex-col gap-6">
       <Sect title="Win % colors" sub="Used on every tile, number and the filter bar legend.">
@@ -520,25 +518,42 @@ function Legend() {
         <Row label="Yellow at or above"><Num value={L.yellow} onChange={(n) => setL({ yellow: Math.min(n, L.green - 1) })} /><span className="text-sub">%, red below</span></Row>
         <Row label="Faded under"><Num value={L.minGames} min={1} max={50} onChange={(n) => setL({ minGames: n })} /><span className="text-sub">played</span></Row>
       </Sect>
-      <Sect title="Worth a look" sub="Any rule that hits puts a ! on the map tile. Reasons show in the map panel.">
-        <div className="grid grid-cols-[24px_140px_minmax(0,1fr)] items-center gap-x-3 gap-y-3">
-          <Toggle on={W.lowPct.on} onChange={(b) => setW("lowPct", { on: b })} />
-          <span className="font-medium">Low win %</span>
-          <span className="flex items-center gap-2 text-sub">win % at or under <Num value={W.lowPct.pct} onChange={(n) => setW("lowPct", { pct: n })} /> with <Num value={W.lowPct.min} min={1} onChange={(n) => setW("lowPct", { min: n })} /> or more played</span>
-          <Toggle on={W.streak.on} onChange={(b) => setW("streak", { on: b })} />
-          <span className="font-medium">Losing streak</span>
-          <span className="flex items-center gap-2 text-sub">lost the last <Num value={W.streak.n} min={2} max={10} onChange={(n) => setW("streak", { n })} /> on this map</span>
-          <Toggle on={W.dropping.on} onChange={(b) => setW("dropping", { on: b })} />
-          <span className="font-medium">Dropping</span>
-          <span className="flex items-center gap-2 text-sub">last <Num value={W.dropping.days} min={7} max={120} onChange={(n) => setW("dropping", { days: n })} /> days fell by <Num value={W.dropping.drop} onChange={(n) => setW("dropping", { drop: n })} /> points or more</span>
-          <Toggle on={W.problemHero.on} onChange={(b) => setW("problemHero", { on: b })} />
-          <span className="font-medium">Problem hero</span>
-          <span className="flex items-center gap-2 text-sub">we win under <Num value={W.problemHero.pct} onChange={(n) => setW("problemHero", { pct: n })} />% vs one enemy hero in <Num value={W.problemHero.min} min={1} onChange={(n) => setW("problemHero", { min: n })} />+ maps</span>
+      <Sect title="Worth a look" sub="A rule that hits shows its reason in red on the map tile, with details in the map panel.">
+        <div className="flex max-w-[820px] flex-col">
+          <div className="grid h-8 grid-cols-[24px_minmax(0,1fr)_150px_150px] items-center gap-x-4 border-b border-line text-[12px] text-sub">
+            <span />
+            <span>Rule</span>
+            <span>Limit</span>
+            <span>Needs</span>
+          </div>
+          <WorthRow on={W.lowPct.on} onToggle={(b) => setW("lowPct", { on: b })} name="Low win %" help="Win % on this map is at or under the limit."
+            a={<><Num value={W.lowPct.pct} onChange={(n) => setW("lowPct", { pct: n })} /><span>% or less</span></>}
+            b={<><Num value={W.lowPct.min} min={1} onChange={(n) => setW("lowPct", { min: n })} /><span>+ played</span></>} />
+          <WorthRow on={W.streak.on} onToggle={(b) => setW("streak", { on: b })} name="Losing streak" help="Lost this many maps in a row here."
+            a={<><Num value={W.streak.n} min={2} max={10} onChange={(n) => setW("streak", { n })} /><span>in a row</span></>}
+            b={null} />
+          <WorthRow on={W.dropping.on} onToggle={(b) => setW("dropping", { on: b })} name="Dropping" help="Recent win % fell versus every game before the window."
+            a={<><Num value={W.dropping.drop} onChange={(n) => setW("dropping", { drop: n })} /><span>points down</span></>}
+            b={<><Num value={W.dropping.days} min={7} max={120} onChange={(n) => setW("dropping", { days: n })} /><span>day window</span></>} />
+          <WorthRow on={W.problemHero.on} onToggle={(b) => setW("problemHero", { on: b })} name="Problem hero" help="Our win % against one enemy hero on this map is at or under the limit."
+            a={<><Num value={W.problemHero.pct} onChange={(n) => setW("problemHero", { pct: n })} /><span>% or less</span></>}
+            b={<><Num value={W.problemHero.min} min={1} onChange={(n) => setW("problemHero", { min: n })} /><span>+ maps</span></>} />
         </div>
-        <p className="m-0 text-[12px] whitespace-normal text-sub">
-          Dropping compares this map's win % in the recent window with all games before it. Problem hero looks at each enemy hero on this map and flags the worst one under the limit.
-        </p>
       </Sect>
+    </div>
+  );
+}
+
+function WorthRow({ on, onToggle, name, help, a, b }: { on: boolean; onToggle: (b: boolean) => void; name: string; help: string; a: React.ReactNode; b: React.ReactNode }) {
+  return (
+    <div className="grid h-[54px] grid-cols-[24px_minmax(0,1fr)_150px_150px] items-center gap-x-4 border-b border-line-soft">
+      <input type="checkbox" aria-label={name} checked={on} onChange={(e) => onToggle(e.target.checked)} className="h-4 w-4" />
+      <span className={cx("flex min-w-0 flex-col", !on && "opacity-50")}>
+        <span className="font-medium">{name}</span>
+        <span className="truncate text-[12px] text-sub" title={help}>{help}</span>
+      </span>
+      <span className={cx("flex items-center gap-2 text-[12px] text-sub", !on && "opacity-50")}>{a}</span>
+      <span className={cx("flex items-center gap-2 text-[12px] text-sub", !on && "opacity-50")}>{b ?? <span className="text-faint">–</span>}</span>
     </div>
   );
 }

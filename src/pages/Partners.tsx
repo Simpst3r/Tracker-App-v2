@@ -1,8 +1,8 @@
-import { Copy, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select } from "../components/ui";
+import { Button, Card, CopyButton, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -44,8 +44,8 @@ export function PartnersPage() {
   return (
     <>
       <PageHead title="Scrim partners" right={<Button variant="primary" onClick={addTeam}><Plus size={14} />Add team</Button>} />
-      <div className={cx("grid min-h-0 flex-1 items-start gap-4", cur ? "grid-cols-[minmax(0,1fr)_400px]" : "grid-cols-1")}>
-        <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1">
+        <Card className="flex max-h-full min-h-0 flex-1 flex-col self-start overflow-hidden">
           <div className="scroll-y min-h-0">
             <table className="t">
               <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: cur ? 0 : "28%" }} /></colgroup>
@@ -54,7 +54,7 @@ export function PartnersPage() {
                 {rows.map((p) => {
                   const st = stats.get(p.name.toLowerCase());
                   return (
-                    <tr key={p.id} className={cx("click", sel === p.id && "sel")} onClick={() => setSel(p.id)}>
+                    <tr key={p.id} className={cx("click", sel === p.id && "sel")} onClick={() => setSel(sel === p.id ? null : p.id)}>
                       <td>
                         <span className="flex items-center gap-2.5">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{initials(p.name)}</span>
@@ -75,7 +75,9 @@ export function PartnersPage() {
             </table>
           </div>
         </Card>
-        {cur && <TeamCard p={cur} onClose={() => setSel(null)} />}
+        <SidePanel open={!!cur} width={400}>
+          {cur && <TeamCard p={cur} onClose={() => setSel(null)} />}
+        </SidePanel>
       </div>
     </>
   );
@@ -95,39 +97,44 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
         <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={16} /></Button>
       </div>
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 p-4">
-        <div className="flex items-center gap-2">
-          {(["Good", "Okay", "Bad"] as const).map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => edit((x) => (x.rating = x.rating === r ? "" : r))}
-              className={cx("h-[30px] flex-1 rounded-md border text-[13px] font-medium", p.rating === r ? RATING_CLS[r] : "border-line bg-card text-sub hover:bg-muted")}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
         <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+          <Label>Skill</Label>
+          <Input value={p.skill} placeholder="e.g. Masters" onChange={(e) => edit((x) => (x.skill = e.target.value))} />
+          <Label>Rating</Label>
+          <div className="flex items-center gap-2">
+            {(["Good", "Okay", "Bad"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => edit((x) => (x.rating = x.rating === r ? "" : r))}
+                className={cx("h-[30px] flex-1 rounded-md border text-[13px] font-medium", p.rating === r ? RATING_CLS[r] : "border-line bg-card text-sub hover:bg-muted")}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
           <Label>Discord</Label>
           <div className="flex gap-1">
             <Input value={p.discord} placeholder="Contact" onChange={(e) => edit((x) => (x.discord = e.target.value))} />
-            <Button size="icon" title="Copy" disabled={!p.discord} onClick={() => void navigator.clipboard?.writeText(p.discord)}><Copy size={14} /></Button>
+            <CopyButton text={p.discord} title="Copy Discord" />
           </div>
-          <Label>Skill</Label>
-          <Input value={p.skill} placeholder="e.g. Masters" onChange={(e) => edit((x) => (x.skill = e.target.value))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
-            <Label>Players</Label>
-            <Button size="sm" variant="ghost" onClick={() => edit((x) => x.players.push({ tag: "", role: "" }))}><Plus size={13} />Add</Button>
+            <Label>Battletags</Label>
+            <span className="flex items-center gap-1">
+              <CopyButton text={p.players.map((x) => x.tag.trim()).filter(Boolean).join("\n")} label="Copy all" title="Copy every battletag, one per line" />
+              <Button size="sm" variant="ghost" onClick={() => edit((x) => x.players.push({ tag: "", role: "" }))}><Plus size={13} />Add</Button>
+            </span>
           </div>
           {p.players.map((pl, i) => (
             <div key={i} className="flex items-center gap-2">
               <RoleIcon role={pl.role} />
-              <Input value={pl.tag} placeholder="Name#1234" onChange={(e) => edit((x) => (x.players[i].tag = e.target.value))} className="h-[30px]" />
-              <Select value={pl.role} onChange={(e) => edit((x) => (x.players[i].role = e.target.value as typeof pl.role))} className="h-[30px] w-[116px] shrink-0">
+              <Input value={pl.tag} placeholder="Name#1234" onChange={(e) => edit((x) => (x.players[i].tag = e.target.value))} className="h-[30px] flex-1 font-mono text-[12px]" />
+              <Select value={pl.role} onChange={(e) => edit((x) => (x.players[i].role = e.target.value as typeof pl.role))} className="h-[30px] w-[104px] shrink-0">
                 <option value="">Role</option><option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
               </Select>
+              <CopyButton text={pl.tag.trim()} size="icon-sm" title="Copy battletag" />
               <Button size="icon-sm" variant="ghost" aria-label="Remove player" onClick={() => edit((x) => { x.players.splice(i, 1); })}><X size={14} /></Button>
             </div>
           ))}

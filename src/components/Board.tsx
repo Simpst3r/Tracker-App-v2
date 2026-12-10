@@ -1,10 +1,13 @@
+import { useEffect, useRef } from "react";
 import { useTeam } from "../lib/store";
 import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View } from "../lib/stats";
-import { ModeIcon, Portrait } from "./art";
+import { ROLE_NAMES } from "../lib/defaults";
+import type { Role } from "../lib/types";
+import { ModeIcon, Portrait, RoleIcon } from "./art";
 import { cx, Empty, Pct, RecText, toneText, toneTile, useTone } from "./ui";
 
-/** Column per mode, a tinted tile per map played. */
-export function ModeBoard({ vs }: { vs: View[] }) {
+/** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
+export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
   const { cfg } = useTeam();
   const tone = useTone();
   return (
@@ -15,7 +18,7 @@ export function ModeBoard({ vs }: { vs: View[] }) {
         const tiles = [...groupRec(list, (v) => v.g.map).entries()].map(([map, r]) => ({ map, rec: r })).sort(byPct);
         return (
           <div key={m.name} className="flex min-w-0 flex-col gap-2">
-            <div className="flex h-[42px] items-center gap-2 border-b border-line pb-2">
+            <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
               <ModeIcon mode={m.name} size={22} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{m.name}</span>
@@ -25,14 +28,22 @@ export function ModeBoard({ vs }: { vs: View[] }) {
             </div>
             {tiles.map((t) => {
               const tn = tone(t.rec);
+              const Tag = onPick ? "button" : "div";
               return (
-                <div key={t.map} className={cx("flex h-[48px] flex-col justify-center rounded-lg border px-2.5", toneTile[tn])}>
+                <Tag
+                  key={t.map}
+                  {...(onPick ? { type: "button" as const, onClick: () => onPick(sel === t.map ? null : t.map) } : {})}
+                  className={cx(
+                    "grid h-[46px] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-lg border px-2.5 py-1 text-left",
+                    toneTile[tn],
+                    sel === t.map && "ring-2 ring-primary",
+                  )}
+                >
                   <span className={cx("truncate font-medium", tn === "faint" && "text-sub")}>{t.map}</span>
-                  <span className="flex items-center justify-between text-[11px]">
-                    <span className="text-sub">{fmtRec(t.rec)}</span>
-                    <span className={cx("font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
-                  </span>
-                </div>
+                  <span className={cx("text-right font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
+                  <span />
+                  <span className="text-right text-[11px] text-sub">{fmtRec(t.rec)}</span>
+                </Tag>
               );
             })}
             {!tiles.length && <span className="py-2 text-center text-[12px] text-faint">–</span>}
@@ -43,20 +54,55 @@ export function ModeBoard({ vs }: { vs: View[] }) {
   );
 }
 
-/** Every enemy hero faced, as a portrait grid with our record. */
-export function MatchupGrid({ vs, items }: { vs?: View[]; items?: { hero: string; rec: Rec }[] }) {
+type Item = { hero: string; rec: Rec };
+
+/** Every enemy hero faced, grouped by role, best first in each. */
+export function MatchupGrid({ vs }: { vs: View[] }) {
+  const { cfg } = useTeam();
   const tone = useTone();
-  const list = items ?? [...groupRec(vs ?? [], (v) => enemyHeroes(v.g)).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
+  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  const list: Item[] = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
   if (!list.length) return <Empty>No enemy heroes entered</Empty>;
+  const groups: { role: Role | ""; items: Item[] }[] = (["T", "D", "S"] as Role[]).map((role) => ({ role, items: list.filter((e) => roleOf.get(e.hero) === role) }));
+  const other = list.filter((e) => !roleOf.has(e.hero));
+  if (other.length) groups.push({ role: "", items: other });
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">
-      {list.map((e) => (
-        <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
-          <Portrait hero={e.hero} size={32} />
-          <span className={cx("text-[12px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
-          <span className="text-[10px] text-sub">{fmtRec(e.rec)}</span>
+    <div className="flex flex-col gap-3">
+      {groups.filter((g) => g.items.length).map((g) => (
+        <div key={g.role || "other"} className="flex flex-col gap-1.5">
+          <span className="flex h-5 items-center gap-1.5 text-[12px] font-medium text-fg2">
+            {g.role && <RoleIcon role={g.role} size={14} />}
+            {g.role ? ROLE_NAMES[g.role] : "Other"}
+            <span className="font-normal text-faint">{g.items.length}</span>
+          </span>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">
+            {g.items.map((e) => (
+              <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
+                <Portrait hero={e.hero} size={32} />
+                <span className={cx("text-[12px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
+                <span className="text-[10px] text-sub">{fmtRec(e.rec)}</span>
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>
+  );
+}
+
+/** Label for an "against" section, with the map filter and a clear button. */
+export function AgainstHead({ title, map, onClear }: { title: string; map: string | null; onClear: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (map) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [map]);
+  return (
+    <span ref={ref} className="flex h-6 scroll-mt-2 items-center gap-2 text-[12px] text-sub">
+      {title}
+      {map && (
+        <button type="button" onClick={onClear} title="Show all maps" className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-muted px-2 text-[11px] font-medium text-fg2 hover:bg-card">
+          on {map} <span aria-hidden="true" className="text-sub">✕</span>
+        </button>
+      )}
+      {!map && <span className="text-faint">· pick a map above to narrow</span>}
+    </span>
   );
 }

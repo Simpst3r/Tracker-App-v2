@@ -50,6 +50,18 @@ describe("sample data", () => {
     }
   });
 
+  it("keeps banned heroes out of both lineups and avoids exact mirrors", () => {
+    let mirrors = 0;
+    for (const g of data.games) {
+      const all = [...g.ours, ...g.theirs].flatMap((s) => s.heroes);
+      if (g.ourBan) expect(all).not.toContain(g.ourBan);
+      if (g.theirBan) expect(all).not.toContain(g.theirBan);
+      const a = g.ours.map((s) => s.heroes[0]).sort().join(), b = g.theirs.map((s) => s.heroes[0]).sort().join();
+      if (a === b) mirrors++;
+    }
+    expect(mirrors / data.games.length).toBeLessThan(0.02);
+  });
+
   it("uses up to 3 heroes per player and 5 per side", () => {
     for (const g of data.games) {
       expect(g.ours).toHaveLength(5);

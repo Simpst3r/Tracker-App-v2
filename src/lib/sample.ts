@@ -36,11 +36,11 @@ const ARCHETYPES: [string, string[]][] = [
   ["Hazard dive", ["Hazard", "Tracer", "Shion", "Wuyang", "Kiriko"]],
 ];
 const ENEMY_ARCH: string[][] = [
-  ["Winston", "Tracer", "Genji", "Kiriko", "Lúcio"],
+  ["Winston", "Echo", "Venture", "Brigitte", "Kiriko"],
   ["D.Va", "Tracer", "Sierra", "Sombra", "Kiriko"],
   ["Sigma", "Ashe", "Widowmaker", "Baptiste", "Ana"],
   ["Domina", "Sojourn", "Anran", "Juno", "Mizuki"],
-  ["Reinhardt", "Cassidy", "Mei", "Lúcio", "Brigitte"],
+  ["Junker Queen", "Reaper", "Mei", "Lúcio", "Brigitte"],
   ["Hazard", "Freja", "Emre", "Wuyang", "Kiriko"],
   ["D.Mon", "Junkrat", "Shion", "Doctrine", "Ana"],
 ];
@@ -190,10 +190,13 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     const g: Game = {
       id: uid(), seriesId: s.id, order, map, result: res, points: [],
       us: attack(0, null), them: attack(0, null), pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
-      ourBan: pick(BANNABLE.filter((h) => valid(h) && !ourHeroes.has(h))) ?? "",
-      theirBan: pick(BANNABLE.filter((h) => valid(h) && !theirHeroes.has(h))) ?? "",
+      ourBan: "", theirBan: "",
       ours, theirs, replay: chance(0.7) ? Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTVWXYZ0123456789"[int(0, 31)]).join("") : "",
     };
+    // A banned hero is out for both teams, so neither lineup can have it.
+    const free = BANNABLE.filter((h) => valid(h) && !ourHeroes.has(h) && !theirHeroes.has(h));
+    g.ourBan = pick(free) ?? "";
+    g.theirBan = pick(free.filter((h) => h !== g.ourBan)) ?? "";
     scoreGame(g, map, res, pool.find((m) => m.name === map)?.points ?? []);
     void mode;
     return g;

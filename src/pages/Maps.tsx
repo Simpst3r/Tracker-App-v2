@@ -4,12 +4,13 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, toneText, toneTile, useTone } from "../components/ui";
+import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, toneText, toneTile, useTone } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags,
-  type Rec, type View,
+  type Flag, type Rec, type View,
 } from "../lib/stats";
 import { useTeam } from "../lib/store";
+import { shortMap } from "../lib/defaults";
 
 export function MapsPage() {
   const { data, cfg, filter } = useTeam();
@@ -39,56 +40,57 @@ export function MapsPage() {
     <>
       <PageHead title="Maps & Modes" />
       <FilterBar showWorth />
-      <div className="scroll-y -mr-3 min-h-0 flex-1 pr-3">
-        <div className="flex flex-col gap-4 pb-2">
-          <Trend all={applyFilter(all, { ...filter, type: "all", tournament: "" }, cfg)} />
-          <div className={cx("grid items-start gap-4", sel ? "grid-cols-[minmax(0,1fr)_400px]" : "grid-cols-1")}>
+      <div className="flex min-h-0 flex-1">
+        <div className="scroll-y -mr-3 min-h-0 flex-1 pr-3">
+          <div className="flex flex-col gap-4 pb-2">
+            <Trend all={applyFilter(all, { ...filter, type: "all", tournament: "" }, cfg)} />
             <Card>
-              <div className="flex h-[52px] items-center gap-6 border-b border-line px-4 text-[13px]">
+              <div className="flex h-[44px] items-center gap-6 border-b border-line px-4 text-[13px]">
                 <span className="flex items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
                 <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>
                 <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>
               </div>
-              <div className="grid gap-3 p-4" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+              <div className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
                 {columns.map((c) => (
                   <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
-                    <div className="flex h-[46px] items-center gap-2 border-b border-line pb-2">
-                      <ModeIcon mode={c.mode.name} size={24} />
+                    <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
+                      <ModeIcon mode={c.mode.name} size={22} />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-semibold">{c.mode.name}</span>
                         <RecText rec={c.rec} className="text-[11px]" />
                       </div>
                       <Pct rec={c.rec} className="text-[15px]" />
                     </div>
-                    {c.tiles.map((t) => <Tile key={t.name} name={t.name} rec={t.rec} flagged={t.flags.length > 0} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
+                    {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={sel ? shortMap(t.name, cfg.maps.find((m) => m.name === t.name)) : t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                   </div>
                 ))}
               </div>
             </Card>
-            {sel && <MapPanel map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
           </div>
         </div>
+        <SidePanel open={!!sel} width={440}>
+          {sel && <MapPanel map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
+        </SidePanel>
       </div>
     </>
   );
 }
 
-function Tile({ name, rec, flagged, active, onClick }: { name: string; rec: Rec; flagged: boolean; active: boolean; onClick: () => void }) {
+function Tile({ name, label, rec, flags, active, onClick }: { name: string; label: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
   const t = useTone()(rec);
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cx("relative flex h-[54px] flex-col justify-between rounded-lg border px-2.5 py-1.5 text-left", toneTile[t], active && "ring-2 ring-primary")}
+      title={flags.length ? `${name} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : name}
+      className={cx("grid h-[50px] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-lg border px-2.5 py-1 text-left", toneTile[t], active && "ring-2 ring-primary")}
     >
-      <span className="flex items-center gap-1.5">
-        <span className={cx("truncate font-medium", t === "faint" && "text-sub")}>{name}</span>
-        {flagged && <span title="Worth a look" className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-bad text-[10px] font-bold text-white">!</span>}
+      <span className={cx("truncate font-medium", t === "faint" && "text-sub")}>{label}</span>
+      <span className={cx("text-right font-semibold", rec.n ? toneText[t] : "text-faint")}>{rec.n ? `${pct(rec)}%` : "–"}</span>
+      <span className="truncate text-[11px] font-medium text-bad">
+        {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
       </span>
-      <span className="flex items-center justify-between text-[11px]">
-        <span className="text-sub">{rec.n ? fmtRec(rec) : "Not played"}</span>
-        {rec.n > 0 && <span className={cx("font-semibold", toneText[t])}>{pct(rec)}%</span>}
-      </span>
+      <span className="text-right text-[11px] text-sub">{rec.n ? fmtRec(rec) : "Not played"}</span>
     </button>
   );
 }
@@ -101,9 +103,9 @@ function Trend({ all }: { all: View[] }) {
   const patches = cfg.patches.map((p) => ({ ...p, week: weekStart(p.date) })).filter((p) => points.some((x) => x.week === p.week));
   return (
     <Card>
-      <div className="flex h-[52px] items-center justify-between gap-3 px-4">
+      <div className="flex h-[44px] items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-5">
-          <h2 className="m-0 text-[15px] font-semibold">Win % by week</h2>
+          <h2 className="m-0 text-[14px] font-semibold">Win % by week</h2>
           <span className="flex items-center gap-4 text-[12px] text-sub">
             <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--match)]" />Matches</span>
             <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--scrim)]" />Scrims</span>
@@ -116,7 +118,7 @@ function Trend({ all }: { all: View[] }) {
           <optgroup label="Maps">{cfg.maps.map((m) => <option key={m.name} value={`map:${m.name}`}>{m.name}</option>)}</optgroup>
         </Select>
       </div>
-      <div className="h-[180px] px-2 pb-3">
+      <div className="h-[130px] px-2 pb-2">
         {points.length < 2 ? <Empty className="h-full">Not enough weeks yet</Empty> : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
@@ -148,7 +150,7 @@ function Trend({ all }: { all: View[] }) {
 
 function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
+    <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5">
       <div className="flex h-5 items-center justify-between">
         <span className="text-[12px] font-semibold tracking-wide text-sub uppercase">{title}</span>
         {sub && <span className="text-[11px] text-faint">{sub}</span>}
@@ -159,14 +161,14 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 }
 
 /** Portrait strip: hero, count, our win %. */
-export function Strip({ items }: { items: { hero: string; rec: Rec }[] }) {
+export function Strip({ items, compact }: { items: { hero: string; rec: Rec }[]; compact?: boolean }) {
   const tone = useTone();
   if (!items.length) return <span className="text-[12px] text-faint">None yet</span>;
   return (
-    <div className="flex gap-2">
+    <div className={cx("flex", compact ? "gap-[3px]" : "gap-2")}>
       {items.map((e) => (
-        <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className="flex w-[52px] flex-col items-center gap-0.5">
-          <Portrait hero={e.hero} size={36} />
+        <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5", compact ? "w-[34px]" : "w-[52px]")}>
+          <Portrait hero={e.hero} size={compact ? 30 : 36} />
           <span className="text-[11px] text-sub">{e.rec.n}×</span>
           <span className={cx("text-[11px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
         </div>
@@ -196,8 +198,8 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
   const enemies = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(a.rec) - pct(b.rec)).slice(0, 6);
 
   return (
-    <Card className="overflow-hidden">
-      <MapBanner map={map} className="h-[96px]">
+    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <MapBanner map={map} className="h-[80px] shrink-0">
         <div className="flex h-full items-end justify-between p-4 text-white">
           <div className="min-w-0">
             <div className="truncate text-[18px] font-semibold">{map}</div>
@@ -206,61 +208,69 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           <button type="button" aria-label="Close" onClick={onClose} className="mb-auto flex h-7 w-7 items-center justify-center rounded-md bg-black/30 hover:bg-black/50"><X size={15} /></button>
         </div>
       </MapBanner>
-      {flags.length > 0 && (
-        <Section title="Worth a look">
-          {flags.map((f) => (
-            <div key={f.rule} className="flex h-7 items-center gap-2">
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-bad text-[10px] font-bold text-white">!</span>
-              <span className="w-[110px] shrink-0 font-medium">{f.rule}</span>
-              <span className="truncate text-sub">{f.text}</span>
-            </div>
-          ))}
-        </Section>
-      )}
-      <Section title={mode?.scoring === "push" ? "Push" : mode?.scoring === "payload" ? "Attack & defense" : "Points"} sub={mode?.scoring === "control" || mode?.scoring === "flashpoint" ? "won / played" : undefined}>
-        {obj.length ? (
-          <div className="grid grid-cols-2 gap-2">
-            {obj.map((o) => (
-              <div key={o.label} className="flex h-[52px] flex-col justify-center rounded-lg border border-line px-3">
-                <span className="truncate text-[12px] text-sub">{o.label}</span>
-                <span className="flex items-baseline gap-2">
-                  {o.rec ? <Pct rec={o.rec} className="text-[15px]" /> : <span className="text-[15px] font-semibold">{o.value}</span>}
-                  <span className="text-[11px] text-faint">{o.sub}</span>
-                </span>
+      <div className="scroll-y min-h-0 flex-1">
+        {flags.length > 0 && (
+          <Section title="Worth a look">
+            {flags.map((f) => (
+              <div key={f.rule} className="flex h-6 items-center gap-2">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-bad text-[10px] font-bold text-white">!</span>
+                <span className="w-[110px] shrink-0 font-medium">{f.rule}</span>
+                <span className="truncate text-sub">{f.text}</span>
               </div>
             ))}
+          </Section>
+        )}
+        <Section title={mode?.scoring === "push" ? "Push" : mode?.scoring === "payload" ? "Attack & defense" : "Points"} sub={mode?.scoring === "control" || mode?.scoring === "flashpoint" ? "won / played" : undefined}>
+          {obj.length ? (
+            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${obj.length}, minmax(0, 1fr))` }}>
+              {obj.map((o) => (
+                <div key={o.label} title={o.label} className="flex h-[46px] flex-col justify-center rounded-lg border border-line px-2">
+                  <span className="truncate text-[11px] text-sub">{o.label}</span>
+                  <span className="flex items-baseline gap-1.5">
+                    {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="text-[14px] font-semibold">{o.value}</span>}
+                    <span className="truncate text-[11px] text-faint">{o.sub}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : <span className="text-[12px] text-faint">No scores entered</span>}
+        </Section>
+        <Section title="Best hero per player">
+          {best.length ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+              {best.map(({ p, top }) => (
+                <div key={p.id} title={`${p.name} · ${top!.hero} · ${fmtRec(top!.rec)}`} className="grid h-[34px] grid-cols-[16px_26px_minmax(0,1fr)_auto] items-center gap-2">
+                  <RoleIcon role={p.role} />
+                  <Portrait hero={top!.hero} size={26} />
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate">{p.name}</span>
+                    <RecText rec={top!.rec} className="truncate text-[11px]" />
+                  </span>
+                  <Pct rec={top!.rec} className="text-right" />
+                </div>
+              ))}
+            </div>
+          ) : <span className="text-[12px] text-faint">No lineups entered</span>}
+        </Section>
+        <Section title="Our comps here">
+          {comps.length ? comps.map((c) => (
+            <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
+              <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
+              <RecText rec={c.rec} className="text-[12px]" />
+              <Pct rec={c.rec} className="text-right" />
+            </div>
+          )) : <span className="text-[12px] text-faint">No full lineups</span>}
+        </Section>
+        <Section title="Bans" sub="times · our win %">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 flex-col gap-1"><span className="text-[11px] text-sub">Us</span><Strip items={ourBans} compact /></div>
+            <div className="flex min-w-0 flex-col gap-1"><span className="text-[11px] text-sub">Them</span><Strip items={theirBans} compact /></div>
           </div>
-        ) : <span className="text-[12px] text-faint">No scores entered</span>}
-      </Section>
-      <Section title="Best hero per player">
-        {best.length ? best.map(({ p, top }) => (
-          <div key={p.id} className="grid h-8 grid-cols-[16px_76px_minmax(0,1fr)_auto_44px] items-center gap-2">
-            <RoleIcon role={p.role} />
-            <span className="truncate">{p.name}</span>
-            <span className="flex min-w-0 items-center gap-2"><Portrait hero={top!.hero} size={24} /><span className="truncate">{top!.hero}</span></span>
-            <RecText rec={top!.rec} className="text-[12px]" />
-            <Pct rec={top!.rec} className="text-right" />
-          </div>
-        )) : <span className="text-[12px] text-faint">No lineups entered</span>}
-      </Section>
-      <Section title="Our comps here">
-        {comps.length ? comps.map((c) => (
-          <div key={c.heroes.join()} className="grid h-9 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
-            <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
-            <RecText rec={c.rec} className="text-[12px]" />
-            <Pct rec={c.rec} className="text-right" />
-          </div>
-        )) : <span className="text-[12px] text-faint">No full lineups</span>}
-      </Section>
-      <Section title="Bans" sub="times · our win %">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-start gap-3"><span className="w-10 shrink-0 pt-2.5 text-[12px] text-sub">Us</span><Strip items={ourBans} /></div>
-          <div className="flex items-start gap-3"><span className="w-10 shrink-0 pt-2.5 text-[12px] text-sub">Them</span><Strip items={theirBans} /></div>
-        </div>
-      </Section>
-      <Section title="Enemy heroes here" sub="maps · our win %">
-        <Strip items={enemies} />
-      </Section>
+        </Section>
+        <Section title="Enemy heroes here" sub="maps · our win %">
+          <Strip items={enemies} />
+        </Section>
+      </div>
     </Card>
   );
 }

@@ -50,6 +50,21 @@ const MAP_LIST: Record<string, [string, string[]][]> = {
   ],
 };
 
+const SHORT: Record<string, string> = {
+  "Antarctic Peninsula": "Antarctic", "Lijiang Tower": "Lijiang", "Blizzard World": "Blizzard", "Neon Junction": "Neon",
+  "New Junk City": "Junk City", "New Queen Street": "Queen St", "Circuit Royal": "Circuit", "Shambali Monastery": "Shambali",
+  "Eichenwalde": "Eichen", "Junkertown": "Junker", "Esperança": "Esperança", "Gibraltar": "Gibraltar",
+};
+
+/** Short name for tight places (match log). */
+export function shortMap(name: string, def?: { short?: string }): string {
+  if (def?.short) return def.short;
+  if (SHORT[name]) return SHORT[name];
+  if (name.length <= 10) return name;
+  const w = name.split(" ");
+  return w[0] === "New" && w[1] ? w[1] : w[0];
+}
+
 const MAPS: MapDef[] = Object.entries(MAP_LIST).flatMap(([mode, list]) =>
   list.map(([name, points]) => ({ name, mode, points, inPool: true })),
 );

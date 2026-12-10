@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Portrait, RoleIcon } from "../components/art";
-import { MatchupGrid, ModeBoard } from "../components/Board";
+import { AgainstHead, MatchupGrid, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { Card, CardHead, cx, Empty, PageHead, Pct, RecText, WLBar } from "../components/ui";
 import { applyFilter, byPct, fmtRec, groupRec, playerHeroes, record, views } from "../lib/stats";
@@ -11,6 +11,7 @@ export function PlayersPage() {
   const roster = data.players.filter((p) => p.active);
   const [player, setPlayer] = useState(() => roster[0]?.name ?? "");
   const [hero, setHero] = useState<string | null>(null);
+  const [map, setMap] = useState<string | null>(null);
   const all = useMemo(() => applyFilter(views(data, cfg), filter, cfg), [data, cfg, filter]);
 
   const mine = useMemo(() => all.filter((v) => playerHeroes(v.g, player).length > 0), [all, player]);
@@ -18,6 +19,8 @@ export function PlayersPage() {
   const current = hero && heroes.some((h) => h.hero === hero) ? hero : null;
   const focus = current ? mine.filter((v) => playerHeroes(v.g, player).includes(current)) : mine;
   const rec = record(focus);
+  const onMap = map && focus.some((v) => v.g.map === map) ? map : null;
+  const against = onMap ? focus.filter((v) => v.g.map === onMap) : focus;
 
   return (
     <>
@@ -28,7 +31,7 @@ export function PlayersPage() {
           <button
             key={p.id}
             type="button"
-            onClick={() => { setPlayer(p.name); setHero(null); }}
+            onClick={() => { setPlayer(p.name); setHero(null); setMap(null); }}
             className={cx("flex h-[34px] items-center justify-center gap-2 rounded-md border text-[13px] font-medium", p.name === player ? "border-primary bg-primary text-primary-fg" : "border-line bg-card hover:bg-muted")}
           >
             <RoleIcon role={p.role} className={p.name === player ? "!text-primary-fg" : ""} />
@@ -43,7 +46,7 @@ export function PlayersPage() {
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3">
             <button
               type="button"
-              onClick={() => setHero(null)}
+              onClick={() => { setHero(null); setMap(null); }}
               className={cx("flex h-[46px] shrink-0 items-center gap-3 rounded-lg border px-3 text-left", !current ? "border-primary" : "border-line hover:bg-muted")}
             >
               <span className="flex-1 font-medium">All heroes</span>
@@ -53,7 +56,7 @@ export function PlayersPage() {
               <button
                 key={h.hero}
                 type="button"
-                onClick={() => setHero(h.hero)}
+                onClick={() => { setHero(current === h.hero ? null : h.hero); setMap(null); }}
                 className={cx("flex h-[52px] shrink-0 items-center gap-3 rounded-lg border px-2.5 text-left", current === h.hero ? "border-primary" : "border-line hover:bg-muted")}
               >
                 <Portrait hero={h.hero} size={32} />
@@ -82,11 +85,11 @@ export function PlayersPage() {
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
             <div className="flex flex-col gap-2">
               <span className="text-[12px] text-sub">By map · best first</span>
-              <ModeBoard vs={focus} />
+              <ModeBoard vs={focus} sel={onMap} onPick={setMap} />
             </div>
             <div className="flex flex-col gap-2">
-              <span className="text-[12px] text-sub">Against enemy heroes · best first</span>
-              <MatchupGrid vs={focus} />
+              <AgainstHead title="Against enemy heroes · best first" map={onMap} onClear={() => setMap(null)} />
+              <MatchupGrid vs={against} />
             </div>
           </div>
         </Card>

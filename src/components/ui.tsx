@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { Check, Copy as CopyIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone } from "../lib/stats";
 import { useStore } from "../lib/store";
@@ -190,5 +191,54 @@ export function WLBar({ rec }: { rec: Rec }) {
       <div className="bg-faint" style={{ width: `${(rec.d / rec.n) * 100}%` }} />
       <div className="bg-bad" style={{ width: `${(rec.l / rec.n) * 100}%` }} />
     </div>
+  );
+}
+
+/**
+ * Side panel that slides open/closed like the sidebar. Content is laid out at
+ * its final width the whole time, so it never reflows mid-animation, and the
+ * last content stays visible while the panel closes.
+ */
+export function SidePanel({ open, width, children, className }: { open: boolean; width: number; children: ReactNode; className?: string }) {
+  const last = useRef<ReactNode>(null);
+  const [mounted, setMounted] = useState(open);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (open) { setMounted(true); return; }
+    const t = setTimeout(() => { setMounted(false); last.current = null; }, 170);
+    return () => clearTimeout(t);
+  }, [open]);
+  return (
+    <div
+      className="flex min-h-0 shrink-0 justify-end overflow-hidden transition-[width,margin] duration-150 ease-out"
+      style={{ width: open ? width : 0, marginLeft: open ? 16 : 0 }}
+      aria-hidden={!open}
+    >
+      <div className={cx("flex min-h-0 shrink-0 flex-col", className)} style={{ width }}>
+        {open ? children : mounted ? last.current : null}
+      </div>
+    </div>
+  );
+}
+
+/** Copy-to-clipboard button that shows a check for a moment. */
+export function CopyButton({ text, label, size = "icon", title = "Copy" }: { text: string; label?: string; size?: "icon" | "icon-sm" | "sm"; title?: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 1200);
+    return () => clearTimeout(t);
+  }, [done]);
+  return (
+    <Button
+      size={label ? "sm" : size}
+      variant={label ? "outline" : size === "icon-sm" ? "ghost" : "outline"}
+      title={title}
+      disabled={!text}
+      onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); }}
+    >
+      {done ? <Check size={14} className="text-good" /> : <CopyIcon size={14} />}
+      {label && <span>{done ? "Copied" : label}</span>}
+    </Button>
   );
 }

@@ -1,8 +1,8 @@
 import { Star } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { MapChip } from "../components/art";
+import { MapPill } from "../components/art";
 import { fmtDate, monthName } from "../components/pickers";
-import { Button, Card, cx, Kbd, PageHead, ResultChip, TagChip } from "../components/ui";
+import { Button, Card, cx, Kbd, PageHead, ResultChip, SidePanel, TagChip } from "../components/ui";
 import { addSeries, gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -42,6 +42,8 @@ export function LogPage() {
     return () => window.removeEventListener("keydown", h);
   });
 
+  const compact = !!sel;
+  const toggle = (id: string) => setSel((cur) => (cur === id ? null : id));
   const nMaps = data.games.filter((g) => g.map).length;
 
   return (
@@ -55,27 +57,38 @@ export function LogPage() {
           </>
         }
       />
-      <div className={cx("grid min-h-0 flex-1 gap-4", sel ? "grid-cols-[minmax(0,1fr)_minmax(600px,46%)]" : "grid-cols-1")}>
-        <Card className="flex min-h-0 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1">
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="scroll-y min-h-0 flex-1">
             <table className="t">
-              <colgroup>
-                <col style={{ width: 44 }} />
-                <col style={{ width: 76 }} />
-                <col style={{ width: 128 }} />
-                <col />
-                <col style={{ width: sel ? 150 : 250 }} />
-                <col style={{ width: 92 }} />
-                <col style={{ width: 70 }} />
-              </colgroup>
+              {compact ? (
+                <colgroup>
+                  <col style={{ width: 40 }} />
+                  <col style={{ width: 150 }} />
+                  <col />
+                  <col style={{ width: 92 }} />
+                </colgroup>
+              ) : (
+                <colgroup>
+                  <col style={{ width: 44 }} />
+                  <col style={{ width: 76 }} />
+                  <col style={{ width: 128 }} />
+                  <col />
+                  <col style={{ width: 500 }} />
+                  <col style={{ width: 92 }} />
+                  <col style={{ width: 70 }} />
+                </colgroup>
+              )}
               <thead>
-                <tr><th /><th>Date</th><th>Event</th><th>Opponent</th><th>Maps</th><th>Series</th><th className="c">Review</th></tr>
+                {compact
+                  ? <tr><th /><th>Series</th><th>Maps</th><th>Result</th></tr>
+                  : <tr><th /><th>Date</th><th>Event</th><th>Opponent</th><th>Maps</th><th>Series</th><th className="c">Review</th></tr>}
               </thead>
               <tbody>
                 {favorites.length > 0 && (
                   <>
-                    <Sep label="Favorites" right={`${favorites.length} series`} />
-                    {favorites.map((s) => <Row key={`f${s.id}`} s={s} sel={sel === s.id} onClick={() => setSel(s.id)} compact={!!sel} />)}
+                    <Sep label="Favorites" right={`${favorites.length} series`} span={compact ? 4 : 7} />
+                    {favorites.map((s) => <Row key={`f${s.id}`} s={s} sel={sel === s.id} onClick={() => toggle(s.id)} compact={compact} />)}
                   </>
                 )}
                 {months.map((m) => {
@@ -83,13 +96,13 @@ export function LogPage() {
                   for (const s of m.list) { const r = seriesScore(gamesOf(data, s.id)).res; if (r) { rec.n++; rec[r === "W" ? "w" : r === "L" ? "l" : "d"]++; } }
                   return (
                     <Fragment key={m.key}>
-                      <Sep label={monthName(m.key)} right={`${fmtRec(rec)} series`} />
-                      {m.list.map((s) => <Row key={s.id} s={s} sel={sel === s.id} onClick={() => setSel(s.id)} compact={!!sel} />)}
+                      <Sep label={monthName(m.key)} right={`${fmtRec(rec)} series`} span={compact ? 4 : 7} />
+                      {m.list.map((s) => <Row key={s.id} s={s} sel={sel === s.id} onClick={() => toggle(s.id)} compact={compact} />)}
                     </Fragment>
                   );
                 })}
                 {!sorted.length && (
-                  <tr><td colSpan={7} className="!h-28 text-center text-faint">No series yet. Start one with <Kbd>Ctrl</Kbd> <Kbd>N</Kbd></td></tr>
+                  <tr><td colSpan={compact ? 4 : 7} className="!h-28 text-center text-faint">No series yet. Start one with <Kbd>Ctrl</Kbd> <Kbd>N</Kbd></td></tr>
                 )}
               </tbody>
             </table>
@@ -99,20 +112,20 @@ export function LogPage() {
             <span>{nMaps} maps</span>
           </div>
         </Card>
-        {sel && (
-          <Card className="min-h-0 overflow-hidden">
-            <SeriesEditor seriesId={sel} onClose={() => setSel(null)} />
+        <SidePanel open={!!sel} width={580}>
+          <Card className="min-h-0 flex-1 overflow-hidden">
+            {sel && <SeriesEditor seriesId={sel} onClose={() => setSel(null)} />}
           </Card>
-        )}
+        </SidePanel>
       </div>
     </>
   );
 }
 
-function Sep({ label, right }: { label: string; right: string }) {
+function Sep({ label, right, span }: { label: string; right: string; span: number }) {
   return (
     <tr>
-      <td colSpan={7} className="!h-9 bg-bg/60 !text-[12px] font-semibold text-fg2">
+      <td colSpan={span} className="!h-9 bg-bg/60 !text-[12px] font-semibold text-fg2">
         <span className="flex items-center justify-between">
           <span>{label}</span>
           <span className="font-normal text-sub">{right}</span>
@@ -127,8 +140,7 @@ function Row({ s, sel, onClick, compact }: { s: Series; sel: boolean; onClick: (
   const games = gamesOf(data, s.id);
   const sc = seriesScore(games);
   const reviews = data.reviews.filter((r) => !r.done && games.some((g) => g.id === r.gameId)).length;
-  const shown = compact ? games.slice(0, 4) : games.slice(0, 7);
-  const more = games.length - shown.length;
+  const tag = s.type === "Match" ? s.tournament || "Match" : "Scrim";
   return (
     <tr className={cx("click", sel && "sel")} onClick={onClick}>
       <td>
@@ -141,13 +153,26 @@ function Row({ s, sel, onClick, compact }: { s: Series; sel: boolean; onClick: (
           <Star size={15} className={s.favorite ? "fill-amber-400 text-amber-400" : "text-faint"} />
         </button>
       </td>
-      <td className="text-fg2">{fmtDate(s.date, false)}</td>
-      <td><TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} /></td>
-      <td className="font-medium">{s.opponent || <span className="text-faint">No opponent</span>}</td>
+      {compact ? (
+        <td>
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate font-medium">{s.opponent || <span className="text-faint">No opponent</span>}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-sub">
+              <TagDot name={tag} />
+              <span className="truncate">{fmtDate(s.date, false)}{reviews ? ` · ${reviews} to review` : ""}</span>
+            </span>
+          </span>
+        </td>
+      ) : (
+        <>
+          <td className="text-fg2">{fmtDate(s.date, false)}</td>
+          <td><TagChip name={tag} /></td>
+          <td className="truncate font-medium">{s.opponent || <span className="text-faint">No opponent</span>}</td>
+        </>
+      )}
       <td>
-        <span className="flex items-center gap-1">
-          {shown.map((g) => <MapChip key={g.id} map={g.map} result={g.result} w={30} h={22} />)}
-          {more > 0 && <span className="text-[11px] text-sub">+{more}</span>}
+        <span className={cx("flex items-center overflow-hidden", compact ? "gap-[3px]" : "gap-1")}>
+          {games.map((g) => <MapPill key={g.id} map={g.map} result={g.result} icon={!compact} tight={compact} />)}
         </span>
       </td>
       <td>
@@ -155,7 +180,13 @@ function Row({ s, sel, onClick, compact }: { s: Series; sel: boolean; onClick: (
           ? <ResultChip res="live" text={`Live ${sc.w}–${sc.l}${sc.d ? `–${sc.d}` : ""}`} />
           : sc.res ? <ResultChip res={sc.res} text={`${sc.res} ${sc.w}–${sc.l}${sc.d ? `–${sc.d}` : ""}`} /> : <ResultChip res="" text="–" />}
       </td>
-      <td className="c text-sub">{reviews || "–"}</td>
+      {!compact && <td className="c text-sub">{reviews || "–"}</td>}
     </tr>
   );
+}
+
+function TagDot({ name }: { name: string }) {
+  const { cfg } = useTeam();
+  const color = cfg.tags.find((t) => t.name === name)?.color ?? "#71717a";
+  return <span title={name} className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />;
 }

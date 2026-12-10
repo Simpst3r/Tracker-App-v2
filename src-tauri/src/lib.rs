@@ -95,6 +95,8 @@ fn save_config(app: tauri::AppHandle, json: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Remembers window size, position and maximized state between runs.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![
             data_dir,
             list_profiles,
