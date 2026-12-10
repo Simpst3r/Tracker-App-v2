@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #fafafa;
+  --card: #ffffff;
+  --line: #e4e4e7;
+  --line-soft: #f4f4f5;
+  --muted: #f4f4f5;
+  --fg: #09090b;
+  --fg2: #3f3f46;
+  --sub: #71717a;
+  --faint: #a1a1aa;
+  --primary: #18181b;
+  --primary-fg: #fafafa;
+  --good: #166534;
+  --good-bg: #dcfce7;
+  --good-line: #bbf7d0;
+  --mid: #a16207;
+  --mid-bg: #fef9c3;
+  --mid-line: #fde68a;
+  --bad: #991b1b;
+  --bad-bg: #fee2e2;
+  --bad-line: #fecaca;
+  --tile-good: #f0fdf4;
+  --tile-mid: #fefce8;
+  --tile-bad: #fef2f2;
+  --portrait: #e4e4e7;
+  --scrim: #0d9488;
+  --match: #4f46e5;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #09090b;
+  --card: #111113;
+  --line: #27272a;
+  --line-soft: #1c1c1f;
+  --muted: #1f1f23;
+  --fg: #fafafa;
+  --fg2: #d4d4d8;
+  --sub: #a1a1aa;
+  --faint: #63636b;
+  --primary: #fafafa;
+  --primary-fg: #18181b;
+  --good: #4ade80;
+  --good-bg: #052e16;
+  --good-line: #14532d;
+  --mid: #facc15;
+  --mid-bg: #2b2205;
+  --mid-line: #713f12;
+  --bad: #f87171;
+  --bad-bg: #350a0a;
+  --bad-line: #7f1d1d;
+  --tile-good: #0a2414;
+  --tile-mid: #221c06;
+  --tile-bad: #2a0d0d;
+  --portrait: #27272a;
+  --scrim: #2bb3a3;
+  --match: #818cf8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-muted: var(--muted);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg2);
+  --color-sub: var(--sub);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-good-line: var(--good-line);
+  --color-mid: var(--mid);
+  --color-mid-bg: var(--mid-bg);
+  --color-mid-line: var(--mid-line);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-bad-line: var(--bad-line);
+  --color-portrait: var(--portrait);
+}
+
+@layer base {
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* No horizontal scrolling anywhere: content truncates instead. */
+* { min-width: 0; }
+.scroll-y { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.truncate-all { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
+
+input, select, textarea, button { font: inherit; color: inherit; }
+textarea { white-space: pre-wrap; }
+input[type="number"]::-webkit-inner-spin-button { display: none; }
+:focus-visible { outline: 2px solid var(--match); outline-offset: 1px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+
+}
+
+@layer components {
+/* Tables */
+.t { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.t thead th { position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 500; font-size: 12px; color: var(--sub); padding: 0 12px; height: 38px; border-bottom: 1px solid var(--line); background: var(--card); white-space: nowrap; }
+.t td, .t tbody th { padding: 0 12px; height: 40px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 400; }
+.t tr > :first-child { padding-left: 16px; }
+.t tr > :last-child { padding-right: 16px; }
+.t tbody tr:last-child > * { border-bottom: none; }
+.t .n { text-align: right; }
+.t .c { text-align: center; }
+.t tbody tr.click { cursor: pointer; }
+.t tbody tr.click:hover > * { background: var(--line-soft); }
+.t tbody tr.sel > * { background: var(--muted); }
+}

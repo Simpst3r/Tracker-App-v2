@@ -1,0 +1,166 @@
+import { Copy, Plus, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { initials, RoleIcon } from "../components/art";
+import { fmtDate } from "../components/pickers";
+import { Button, Card, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select } from "../components/ui";
+import { gamesOf } from "../lib/entry";
+import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
+import { useTeam } from "../lib/store";
+import type { Partner } from "../lib/types";
+import { uid } from "../lib/workbook";
+
+const RATING_CLS: Record<string, string> = {
+  Good: "border-good-line bg-good-bg text-good",
+  Okay: "border-mid-line bg-mid-bg text-mid",
+  Bad: "border-bad-line bg-bad-bg text-bad",
+};
+
+export function PartnersPage() {
+  const { data, update } = useTeam();
+  const [sel, setSel] = useState<string | null>(null);
+  const stats = useMemo(() => {
+    const m = new Map<string, { scrims: number; maps: ReturnType<typeof emptyRec>; last: string }>();
+    for (const s of data.series) {
+      if (s.type !== "Scrim") continue;
+      const k = s.opponent.toLowerCase();
+      if (!m.has(k)) m.set(k, { scrims: 0, maps: emptyRec(), last: "" });
+      const x = m.get(k)!;
+      x.scrims++;
+      if (s.date > x.last) x.last = s.date;
+      for (const g of gamesOf(data, s.id)) add(x.maps, g.result);
+    }
+    return m;
+  }, [data]);
+  const rank = { Good: 0, Okay: 1, Bad: 2, "": 3 } as const;
+  const rows = [...data.partners].sort((a, b) => rank[a.rating] - rank[b.rating] || a.name.localeCompare(b.name));
+  const cur = data.partners.find((p) => p.id === sel);
+
+  const addTeam = () => {
+    const id = uid();
+    update((d) => d.partners.push({ id, name: "New team", rating: "", skill: "", discord: "", note: "", players: [] }));
+    setSel(id);
+  };
+
+  return (
+    <>
+      <PageHead title="Scrim partners" right={<Button variant="primary" onClick={addTeam}><Plus size={14} />Add team</Button>} />
+      <div className={cx("grid min-h-0 flex-1 items-start gap-4", cur ? "grid-cols-[minmax(0,1fr)_400px]" : "grid-cols-1")}>
+        <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
+          <div className="scroll-y min-h-0">
+            <table className="t">
+              <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: cur ? 0 : "28%" }} /></colgroup>
+              <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{cur ? "" : "Note"}</th></tr></thead>
+              <tbody>
+                {rows.map((p) => {
+                  const st = stats.get(p.name.toLowerCase());
+                  return (
+                    <tr key={p.id} className={cx("click", sel === p.id && "sel")} onClick={() => setSel(p.id)}>
+                      <td>
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{initials(p.name)}</span>
+                          <span className="truncate font-medium">{p.name}</span>
+                        </span>
+                      </td>
+                      <td>{p.rating ? <span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", RATING_CLS[p.rating])}>{p.rating}</span> : <span className="text-faint">–</span>}</td>
+                      <td className="text-fg2">{p.skill || "–"}</td>
+                      <td className="n">{st?.scrims ?? 0}</td>
+                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><span className="text-sub">{fmtRec(st.maps)}</span><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
+                      <td className="text-fg2">{st?.last ? fmtDate(st.last, false) : "–"}</td>
+                      <td className="text-sub">{cur ? "" : p.note}</td>
+                    </tr>
+                  );
+                })}
+                {!rows.length && <tr><td colSpan={7} className="!h-24 text-center text-faint">No scrim partners yet</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        {cur && <TeamCard p={cur} onClose={() => setSel(null)} />}
+      </div>
+    </>
+  );
+}
+
+function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
+  const { data, update } = useTeam();
+  const [confirm, setConfirm] = useState(false);
+  const edit = (fn: (x: Partner) => void) => update((d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
+  const recent = data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  return (
+    <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
+      <div className="flex h-[64px] shrink-0 items-center gap-3 border-b border-line px-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold">{initials(p.name)}</span>
+        <Input value={p.name} onChange={(e) => edit((x) => (x.name = e.target.value))} className="h-[32px] border-transparent px-1 text-[15px] font-semibold hover:border-line" />
+        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={16} /></Button>
+      </div>
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 p-4">
+        <div className="flex items-center gap-2">
+          {(["Good", "Okay", "Bad"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => edit((x) => (x.rating = x.rating === r ? "" : r))}
+              className={cx("h-[30px] flex-1 rounded-md border text-[13px] font-medium", p.rating === r ? RATING_CLS[r] : "border-line bg-card text-sub hover:bg-muted")}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+          <Label>Discord</Label>
+          <div className="flex gap-1">
+            <Input value={p.discord} placeholder="Contact" onChange={(e) => edit((x) => (x.discord = e.target.value))} />
+            <Button size="icon" title="Copy" disabled={!p.discord} onClick={() => void navigator.clipboard?.writeText(p.discord)}><Copy size={14} /></Button>
+          </div>
+          <Label>Skill</Label>
+          <Input value={p.skill} placeholder="e.g. Masters" onChange={(e) => edit((x) => (x.skill = e.target.value))} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex h-7 items-center justify-between">
+            <Label>Players</Label>
+            <Button size="sm" variant="ghost" onClick={() => edit((x) => x.players.push({ tag: "", role: "" }))}><Plus size={13} />Add</Button>
+          </div>
+          {p.players.map((pl, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <RoleIcon role={pl.role} />
+              <Input value={pl.tag} placeholder="Name#1234" onChange={(e) => edit((x) => (x.players[i].tag = e.target.value))} className="h-[30px]" />
+              <Select value={pl.role} onChange={(e) => edit((x) => (x.players[i].role = e.target.value as typeof pl.role))} className="h-[30px] w-[116px] shrink-0">
+                <option value="">Role</option><option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
+              </Select>
+              <Button size="icon-sm" variant="ghost" aria-label="Remove player" onClick={() => edit((x) => { x.players.splice(i, 1); })}><X size={14} /></Button>
+            </div>
+          ))}
+          {!p.players.length && <span className="text-[12px] text-faint">No battletags yet</span>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Recent</Label>
+          {recent.map((s) => {
+            const sc = seriesScore(gamesOf(data, s.id));
+            return (
+              <div key={s.id} className="flex h-8 items-center justify-between">
+                <span className="text-fg2">{fmtDate(s.date)}</span>
+                <ResultChip res={sc.res} text={sc.res ? `${sc.res} ${sc.w}–${sc.l}${sc.d ? `–${sc.d}` : ""}` : "–"} />
+              </div>
+            );
+          })}
+          {!recent.length && <Empty className="h-10">No scrims logged</Empty>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Notes</Label>
+          <textarea
+            value={p.note}
+            onChange={(e) => edit((x) => (x.note = e.target.value))}
+            rows={4}
+            className="w-full resize-none rounded-md border border-line bg-card p-2.5 text-[13px]"
+          />
+        </div>
+        <div>
+          {confirm
+            ? <div className="flex gap-2"><Button size="sm" variant="danger" onClick={() => { update((d) => { d.partners = d.partners.filter((x) => x.id !== p.id); }); onClose(); }}>Remove team</Button><Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Keep</Button></div>
+            : <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}><Trash2 size={13} />Remove team</Button>}
+        </div>
+      </div>
+    </Card>
+  );
+}

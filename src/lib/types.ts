@@ -1,0 +1,174 @@
+export type Role = "T" | "D" | "S";
+export type Result = "W" | "L" | "D";
+export type SeriesType = "Scrim" | "Match";
+export type Scoring = "control" | "flashpoint" | "payload" | "push";
+export type Priority = "High" | "Medium" | "Low";
+
+/* ---------- App-wide config (config.json) ---------- */
+
+export interface ModeDef {
+  name: string;
+  color: string;
+  scoring: Scoring;
+  icon?: string; // data URL; falls back to built-in glyph
+}
+
+export interface MapDef {
+  name: string;
+  mode: string;
+  points: string[]; // Control / Flashpoint point names
+  art?: string; // data URL
+  inPool: boolean;
+}
+
+export interface HeroDef {
+  name: string;
+  role: Role;
+  portrait?: string; // data URL
+}
+
+export interface TagDef {
+  name: string; // "Scrim" or a tournament name
+  color: string;
+}
+
+export interface Patch {
+  date: string; // yyyy-mm-dd
+  label: string;
+}
+
+export interface Legend {
+  green: number; // >= green
+  yellow: number; // >= yellow, below is red
+  minGames: number; // fewer = faded
+}
+
+export interface WorthRules {
+  lowPct: { on: boolean; pct: number; min: number };
+  streak: { on: boolean; n: number };
+  dropping: { on: boolean; days: number; drop: number };
+  problemHero: { on: boolean; pct: number; min: number };
+}
+
+export interface Config {
+  version: number;
+  theme: "light" | "dark" | "system";
+  modes: ModeDef[];
+  maps: MapDef[];
+  heroes: HeroDef[];
+  roleIcons: Partial<Record<Role, string>>;
+  tags: TagDef[];
+  patches: Patch[];
+  legend: Legend;
+  worth: WorthRules;
+  backupsKept: number;
+  lastProfile?: string;
+  sidebarOpen: boolean;
+}
+
+/* ---------- Team data (one .xlsx per team) ---------- */
+
+export interface Player {
+  id: string;
+  name: string;
+  role: Role;
+  active: boolean;
+}
+
+export interface Series {
+  id: string;
+  date: string; // yyyy-mm-dd
+  type: SeriesType;
+  tournament: string; // only for Match
+  opponent: string;
+  favorite: boolean;
+  live: boolean;
+  note: string;
+}
+
+export interface PointRound {
+  point: string;
+  result: "W" | "L" | "";
+}
+
+export interface Attack {
+  caps: number; // 0..3, 3 = completed
+  meters: number | null; // past last captured point
+  time: string; // time left, mm:ss
+}
+
+export interface Slot {
+  player: string; // our player name; empty for enemies
+  heroes: string[]; // up to 3, first = started on
+}
+
+export interface Game {
+  id: string;
+  seriesId: string;
+  order: number;
+  map: string;
+  result: Result | "";
+  points: PointRound[];
+  us: Attack;
+  them: Attack;
+  pushUs: number | null;
+  pushThem: number | null;
+  pushUsFull: boolean;
+  pushThemFull: boolean;
+  ourBan: string;
+  theirBan: string;
+  ours: Slot[]; // 5 rows, T D D S S
+  theirs: Slot[]; // 5 rows, T D D S S
+  replay: string;
+}
+
+export interface ReviewNote {
+  id: string;
+  by: string;
+  date: string;
+  text: string;
+}
+
+export interface Review {
+  id: string;
+  gameId: string;
+  priority: Priority;
+  requestedBy: string;
+  forWho: string; // "Team" or a player
+  done: boolean;
+  created: string;
+  notes: ReviewNote[];
+}
+
+export interface PartnerPlayer {
+  tag: string;
+  role: Role | "";
+}
+
+export interface Partner {
+  id: string;
+  name: string;
+  rating: "Good" | "Okay" | "Bad" | "";
+  skill: string;
+  discord: string;
+  note: string;
+  players: PartnerPlayer[];
+}
+
+export interface Comp {
+  id: string;
+  name: string;
+  heroes: string[]; // 5
+}
+
+export interface TeamData {
+  teamName: string;
+  players: Player[];
+  series: Series[];
+  games: Game[];
+  reviews: Review[];
+  partners: Partner[];
+  comps: Comp[];
+}
+
+export const SLOT_ROLES: Role[] = ["T", "D", "D", "S", "S"];

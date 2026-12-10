@@ -1,0 +1,266 @@
+/* Sample team generator. Follows the real cadence (2 scrims + 2 matches a week)
+   and Overwatch scoring: Control best of 3 (no draws), Flashpoint first to 3
+   (no draws), Push meters per side, Escort/Hybrid checkpoints + meters + time bank. */
+import type { Attack, Config, Game, Partner, Patch, PointRound, Review, Role, Series, Slot, TeamData, Comp, Player } from "./types";
+import { SLOT_ROLES } from "./types";
+import { addDays, today } from "./stats";
+import { uid } from "./workbook";
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ROSTER: [string, Role, string[]][] = [
+  ["Brick", "T", ["Reinhardt", "Winston", "Sigma", "Domina", "Hazard"]],
+  ["Halo", "T", ["D.Va", "Winston", "Ramattra", "Hazard", "Sigma"]],
+  ["Vesper", "D", ["Tracer", "Emre", "Genji", "Cassidy", "Hudson", "Ashe"]],
+  ["Kito", "D", ["Sojourn", "Ashe", "Cassidy", "Widowmaker", "Freja"]],
+  ["Ryn", "D", ["Genji", "Tracer", "Sombra", "Anran", "Vendetta"]],
+  ["Mako", "D", ["Mei", "Junkrat", "Echo", "Soldier: 76", "Cassidy"]],
+  ["Pax", "S", ["Lúcio", "Juno", "Wuyang", "Brigitte"]],
+  ["Lumen", "S", ["Kiriko", "Ana", "Mizuki", "Baptiste"]],
+  ["Sable", "S", ["Ana", "Baptiste", "Zenyatta", "Illari"]],
+];
+
+const ARCHETYPES: [string, string[]][] = [
+  ["Winston dive", ["Winston", "Tracer", "Genji", "Lúcio", "Kiriko"]],
+  ["Rein brawl", ["Reinhardt", "Cassidy", "Mei", "Lúcio", "Kiriko"]],
+  ["Sigma poke", ["Sigma", "Ashe", "Sojourn", "Baptiste", "Ana"]],
+  ["Domina rush", ["Domina", "Junkrat", "Sojourn", "Juno", "Mizuki"]],
+  ["Hazard dive", ["Hazard", "Tracer", "Sombra", "Wuyang", "Kiriko"]],
+];
+const ENEMY_ARCH: string[][] = [
+  ["Winston", "Tracer", "Genji", "Kiriko", "Lúcio"],
+  ["D.Va", "Tracer", "Sombra", "Juno", "Kiriko"],
+  ["Sigma", "Ashe", "Widowmaker", "Baptiste", "Ana"],
+  ["Domina", "Sojourn", "Anran", "Juno", "Mizuki"],
+  ["Reinhardt", "Cassidy", "Mei", "Lúcio", "Brigitte"],
+  ["Hazard", "Freja", "Emre", "Wuyang", "Kiriko"],
+  ["Ramattra", "Junkrat", "Hudson", "Lúcio", "Ana"],
+];
+const BANNABLE = ["Sombra", "Ana", "Hazard", "Widowmaker", "Tracer", "Domina", "Kiriko", "Mei", "Lúcio", "Sojourn", "Wuyang", "Cassidy", "Reinhardt"];
+
+const PARTNERS: [string, Partner["rating"], string][] = [
+  ["Nightjar", "Good", "Masters"], ["Cobalt Rush", "Good", "Expert"], ["Polar Vortex", "Okay", "Expert"],
+  ["Static Bloom", "Good", "Masters"], ["Lanternfish", "Okay", "Advanced"], ["Ember Six", "Bad", "Expert"],
+  ["Red Kite", "Okay", "Advanced"], ["Halcyon", "Good", "Masters"],
+];
+const MATCH_TEAMS = ["Cobalt Rush", "Static Bloom", "Ember Six", "Lanternfish", "Red Kite", "Gilded Owls", "Night Shift", "Vanta", "Polar Vortex", "Stormbreak"];
+const TAG_NAMES = ["Ash", "Bolt", "Cirrus", "Dune", "Echo", "Flint", "Gale", "Hex", "Iris", "Jinx", "Koda", "Lux", "Moth", "Nova", "Onyx", "Pike", "Quill", "Rook", "Sage", "Tide"];
+
+export interface SampleResult { data: TeamData; patches: Patch[] }
+
+export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
+  const r = rng(seed);
+  const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
+  const chance = (p: number) => r() < p;
+  const int = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
+  const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+  const heroNames = new Set(cfg.heroes.map((h) => h.name));
+  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  const valid = (h: string) => heroNames.has(h);
+  const pool = cfg.maps.filter((m) => m.inPool);
+  const modeOf = new Map(cfg.modes.map((m) => [m.name, m]));
+  const scoringOf = (map: string) => modeOf.get(pool.find((m) => m.name === map)?.mode ?? "")?.scoring ?? "control";
+  const mapStrength = new Map(pool.map((m) => [m.name, (r() - 0.5) * 0.45]));
+  const oppStrength = new Map([...PARTNERS.map((p) => p[0]), ...MATCH_TEAMS].map((t) => [t, (r() - 0.5) * 0.3]));
+  const archStrength = new Map(ARCHETYPES.map(([n]) => [n, (r() - 0.5) * 0.25]));
+
+  const players: Player[] = ROSTER.map(([name, role]) => ({ id: uid(), name, role, active: true }));
+  const byRole = (role: Role) => ROSTER.filter((p) => p[1] === role);
+
+  const end = today();
+  const start = addDays(end, -90);
+  const series: Series[] = [];
+  const games: Game[] = [];
+  const tagNames = cfg.tags.map((t) => t.name).filter((t) => t !== "Scrim");
+  const tournaments = tagNames.length ? tagNames.slice(0, 2) : ["OWCS Open"];
+
+  const lineup = (): { ours: Slot[]; arch: string } => {
+    const [arch, comp] = pick(ARCHETYPES);
+    const usedPlayers = new Set<string>();
+    const used = new Set<string>();
+    const strict = chance(0.75);
+    const ours = SLOT_ROLES.map((role, i) => {
+      // Who plays this slot: someone with the comp hero when we run the comp.
+      const want = comp.filter((h) => roleOf.get(h) === role && !used.has(h));
+      const free = byRole(role).filter((p) => !usedPlayers.has(p[0]));
+      const able = strict ? free.filter((p) => want.some((h) => p[2].includes(h))) : [];
+      const tank = role === "T" && !able.length ? (chance(0.7) ? free[0] : free[1] ?? free[0]) : null;
+      const person = tank ?? (able.length ? pick(able) : pick(free));
+      usedPlayers.add(person[0]);
+      const heroes = person[2];
+      const own = want.find((h) => heroes.includes(h));
+      let first = strict && own ? own : pick(heroes.filter((h) => !used.has(h))) ?? heroes[0];
+      if (used.has(first)) first = heroes.find((h) => !used.has(h)) ?? first;
+      used.add(first);
+      const list = [first];
+      if (chance(0.22)) { const x = pick(heroes.filter((h) => !used.has(h))); if (x) { list.push(x); used.add(x); } }
+      if (list.length === 2 && chance(0.15)) { const x = pick(heroes.filter((h) => !used.has(h))); if (x) { list.push(x); used.add(x); } }
+      void i;
+      return { player: person[0], heroes: list.filter(valid) };
+    });
+    return { ours, arch };
+  };
+
+  const enemy = (): Slot[] => {
+    const comp = pick(ENEMY_ARCH);
+    const used = new Set<string>();
+    return SLOT_ROLES.map((role) => {
+      const own = comp.find((h) => roleOf.get(h) === role && !used.has(h));
+      const first = own && chance(0.85) ? own : pick(cfg.heroes.filter((h) => h.role === role && !used.has(h.name))).name;
+      used.add(first);
+      const list = [first];
+      if (chance(0.2)) { const s = pick(cfg.heroes.filter((h) => h.role === role && !used.has(h.name))).name; used.add(s); list.push(s); }
+      return { player: "", heroes: list.filter(valid) };
+    });
+  };
+
+  const attack = (caps: number, meters: number | null, time = ""): Attack => ({ caps, meters, time });
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  const scoreGame = (g: Game, map: string, res: "W" | "L" | "D", points: string[]) => {
+    const sc = scoringOf(map);
+    if (sc === "control") {
+      const loserWins = chance(0.4) ? 1 : 0;
+      const seq: ("W" | "L")[] = [];
+      const win = res === "W" ? "W" : "L", lose = res === "W" ? "L" : "W";
+      for (let i = 0; i < loserWins; i++) seq.push(lose);
+      seq.push(win);
+      const shuffled = shuffle(seq);
+      shuffled.push(win);
+      g.points = shuffled.map((x, i) => ({ point: points[i % Math.max(points.length, 1)] ?? `Round ${i + 1}`, result: x }));
+    } else if (sc === "flashpoint") {
+      const loser = int(0, 2);
+      const win = res === "W" ? "W" : "L", lose = res === "W" ? "L" : "W";
+      const seq = shuffle([...Array(2).fill(win), ...Array(loser).fill(lose)]);
+      seq.push(win);
+      const order = shuffle(points.length ? points : ["Point 1", "Point 2", "Point 3", "Point 4", "Point 5"]);
+      g.points = seq.map((x, i): PointRound => ({ point: order[i % order.length], result: x }));
+    } else if (sc === "push") {
+      const a = Math.round((20 + r() * 80) * 10) / 10;
+      const b = Math.round(Math.max(0, a - (1 + r() * 35)) * 10) / 10;
+      if (res === "D") { g.pushUs = a; g.pushThem = a; return; }
+      const full = chance(0.2);
+      if (res === "W") { g.pushUsFull = full; g.pushUs = full ? null : a; g.pushThem = b; }
+      else { g.pushThemFull = full; g.pushThem = full ? null : a; g.pushUs = b; }
+    } else {
+      if (res === "D") {
+        const c = int(0, 2);
+        g.us = attack(c, c === 0 ? 0 : null); g.them = attack(c, c === 0 ? 0 : null);
+        return;
+      }
+      const winnerFinishes = chance(0.6);
+      let w: Attack, l: Attack;
+      if (winnerFinishes) {
+        const loserFinishes = chance(0.35);
+        if (loserFinishes) {
+          const tl = int(40, 200);
+          w = attack(3, null, mmss(tl)); l = attack(3, null, mmss(Math.max(0, tl - int(10, 90))));
+        } else {
+          w = attack(3, null, mmss(int(0, 150))); l = attack(int(0, 2), int(0, 90));
+        }
+      } else {
+        const c = int(0, 2);
+        const lc = chance(0.5) ? c : Math.max(0, c - 1);
+        const wm = int(5, 95);
+        w = attack(c, wm); l = attack(lc, lc === c ? Math.max(0, wm - int(1, 40)) : int(0, 90));
+      }
+      if (res === "W") { g.us = w; g.them = l; } else { g.us = l; g.them = w; }
+    }
+  };
+
+  const makeGame = (s: Series, order: number, map: string, mode: string, progress: number): Game => {
+    const { ours, arch } = lineup();
+    const theirs = enemy();
+    let p = (s.type === "Scrim" ? 0.55 : 0.5) + (mapStrength.get(map) ?? 0) - (oppStrength.get(s.opponent) ?? 0)
+      + (archStrength.get(arch) ?? 0) + progress * 0.12;
+    p = Math.min(0.9, Math.max(0.1, p));
+    const drawable = ["payload", "push"].includes(scoringOf(map));
+    const res: "W" | "L" | "D" = drawable && s.type === "Scrim" && chance(0.05) ? "D" : chance(p) ? "W" : "L";
+    const ourHeroes = new Set(ours.flatMap((x) => x.heroes));
+    const theirHeroes = new Set(theirs.flatMap((x) => x.heroes));
+    const g: Game = {
+      id: uid(), seriesId: s.id, order, map, result: res, points: [],
+      us: attack(0, null), them: attack(0, null), pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
+      ourBan: pick(BANNABLE.filter((h) => valid(h) && !ourHeroes.has(h))) ?? "",
+      theirBan: pick(BANNABLE.filter((h) => valid(h) && !theirHeroes.has(h))) ?? "",
+      ours, theirs, replay: chance(0.7) ? Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTVWXYZ0123456789"[int(0, 31)]).join("") : "",
+    };
+    scoreGame(g, map, res, pool.find((m) => m.name === map)?.points ?? []);
+    void mode;
+    return g;
+  };
+
+  const MATCH_ORDER = ["Control", "Hybrid", "Flashpoint", "Push", "Escort"];
+  let d = start;
+  while (d <= end) {
+    const dow = new Date(d + "T12:00:00").getDay();
+    const progress = (new Date(d).getTime() - new Date(start).getTime()) / (90 * 864e5);
+    if (dow === 2 || dow === 4) {
+      const s: Series = { id: uid(), date: d, type: "Scrim", tournament: "", opponent: pick(PARTNERS)[0], favorite: false, live: false, note: "" };
+      series.push(s);
+      const n = chance(0.35) ? 6 : int(4, 6);
+      shuffle(pool).slice(0, n).forEach((m, i) => games.push(makeGame(s, i + 1, m.name, m.mode, progress)));
+    }
+    if (dow === 6 || dow === 0) {
+      const t = dow === 6 ? tournaments[0] : tournaments[1] ?? tournaments[0];
+      const s: Series = { id: uid(), date: d, type: "Match", tournament: t, opponent: pick(MATCH_TEAMS), favorite: false, live: false, note: "" };
+      series.push(s);
+      let w = 0, l = 0, i = 0;
+      const used = new Set<string>();
+      while (w < 3 && l < 3 && i < 7) {
+        const mode = MATCH_ORDER[i % MATCH_ORDER.length];
+        const choices = pool.filter((m) => m.mode === mode && !used.has(m.name));
+        const m = choices.length ? pick(choices) : pick(pool.filter((x) => !used.has(x.name)));
+        used.add(m.name);
+        const g = makeGame(s, i + 1, m.name, m.mode, progress);
+        if (g.result === "D") { g.result = "W"; scoreGame(g, m.name, "W", m.points); }
+        if (g.result === "W") w++; else l++;
+        games.push(g);
+        i++;
+      }
+    }
+    d = addDays(d, 1);
+  }
+  shuffle(series).slice(0, 2).forEach((s) => (s.favorite = true));
+
+  const partners: Partner[] = PARTNERS.map(([name, rating, skill]) => ({
+    id: uid(), name, rating, skill, discord: `${name.toLowerCase().replace(/\s+/g, "")}_mgr`,
+    note: rating === "Bad" ? "Often late, leaves early." : rating === "Good" ? "Reliable, good comms." : "",
+    players: SLOT_ROLES.map((role) => ({ tag: `${pick(TAG_NAMES)}#${int(1000, 99999)}`, role })),
+  }));
+
+  const losses = games.filter((g) => g.result === "L");
+  const reviews: Review[] = shuffle(losses).slice(0, 14).map((g, i) => {
+    const sr = series.find((s) => s.id === g.seriesId)!;
+    const done = sr.date < addDays(end, -21) && chance(0.8);
+    const by = chance(0.5) ? "Coach" : pick(ROSTER)[0];
+    return {
+      id: uid(), gameId: g.id, priority: i % 4 === 0 ? "High" : i % 3 === 0 ? "Low" : "Medium",
+      requestedBy: by, forWho: chance(0.6) ? "Team" : pick(ROSTER)[0], done, created: sr.date,
+      notes: done || chance(0.4)
+        ? [{ id: uid(), by: "Coach", date: addDays(sr.date, 1), text: pick(["Late rotations on second point.", "Staggered into choke after first fight.", "Lost every first pick; check sightlines.", "Ult tracking off in overtime.", "Dive target calls unclear."]) }]
+        : [],
+    };
+  });
+
+  const comps: Comp[] = ARCHETYPES.slice(0, 4).map(([name, heroes]) => ({ id: uid(), name, heroes: heroes.filter(valid) }));
+
+  const patches: Patch[] = [
+    { date: addDays(end, -70), label: "Season patch" },
+    { date: addDays(end, -28), label: "Mid-season" },
+  ];
+
+  return {
+    data: { teamName: "Sample Team", players, series, games, reviews, partners, comps },
+    patches,
+  };
+}

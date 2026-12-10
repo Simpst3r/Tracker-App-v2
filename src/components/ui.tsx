@@ -1,0 +1,194 @@
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import type { Rec, Tone } from "../lib/stats";
+import { fmtRec, pct, tone } from "../lib/stats";
+import { useStore } from "../lib/store";
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "outline" | "primary" | "ghost" | "danger"; size?: "sm" | "md" | "icon" | "icon-sm" };
+export function Button({ variant = "outline", size = "md", className, type = "button", ...p }: BtnProps) {
+  return (
+    <button
+      type={type}
+      className={cx(
+        "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors select-none shrink-0",
+        size === "md" && "h-[34px] px-3.5 text-[13px]",
+        size === "sm" && "h-[28px] px-2.5 text-[12px]",
+        size === "icon" && "h-[34px] w-[34px]",
+        size === "icon-sm" && "h-[28px] w-[28px]",
+        variant === "outline" && "border border-line bg-card text-fg hover:bg-muted",
+        variant === "primary" && "border border-primary bg-primary text-primary-fg hover:opacity-90",
+        variant === "ghost" && "border border-transparent bg-transparent text-sub hover:bg-muted hover:text-fg",
+        variant === "danger" && "border border-bad-line bg-bad-bg text-bad hover:opacity-90",
+        className,
+      )}
+      {...p}
+    />
+  );
+}
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cx("rounded-[10px] border border-line bg-card", className)}>{children}</div>;
+}
+
+export function CardHead({ title, sub, right, className }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; className?: string }) {
+  return (
+    <div className={cx("flex h-[60px] shrink-0 items-center justify-between gap-3 px-4", className)}>
+      <div className="min-w-0">
+        <h2 className="m-0 truncate text-[15px] font-semibold">{title}</h2>
+        {sub && <p className="m-0 mt-0.5 truncate text-[12px] text-sub">{sub}</p>}
+      </div>
+      {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+    </div>
+  );
+}
+
+export function PageHead({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex h-[38px] shrink-0 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-baseline gap-3">
+        <h1 className="m-0 text-[22px] font-semibold tracking-tight">{title}</h1>
+        {sub && <span className="truncate text-[13px] text-sub">{sub}</span>}
+      </div>
+      {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+    </div>
+  );
+}
+
+export function Seg<T extends string>({ value, options, onChange, className, size = "md" }: {
+  value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void; className?: string; size?: "sm" | "md";
+}) {
+  return (
+    <div className={cx("inline-flex shrink-0 gap-0.5 rounded-lg bg-muted p-[3px]", size === "md" ? "h-[34px]" : "h-[30px]", className)} role="radiogroup">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          title={o.title}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            "min-w-max flex-1 rounded-md px-3 text-[13px] whitespace-nowrap",
+            value === o.value ? "bg-card font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-sub hover:text-fg",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={cx("h-[34px] rounded-md border border-line bg-card pr-7 pl-2.5 text-[13px] text-fg", className)} {...p}>
+      {children}
+    </select>
+  );
+}
+
+export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
+  const sized = /(^|\s)(w-|flex-1)/.test(className ?? "");
+  return <input className={cx("h-[34px] rounded-md border border-line bg-card px-2.5 text-[13px] text-fg placeholder:text-faint disabled:opacity-50", !sized && "w-full", className)} {...p} />;
+}
+
+export function Label({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cx("text-[12px] font-medium text-sub", className)}>{children}</span>;
+}
+
+/** Floating panel. Closes on Escape or a click outside. */
+export function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    const t = setTimeout(() => document.addEventListener("mousedown", down), 0);
+    document.addEventListener("keydown", key, true);
+    return () => { clearTimeout(t); document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key, true); };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div ref={ref} className={cx("absolute z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.12)]", className)}>
+      {children}
+    </div>
+  );
+}
+
+export const toneText: Record<Tone, string> = { good: "text-good", mid: "text-mid", bad: "text-bad", faint: "text-faint" };
+export const toneTile: Record<Tone, string> = {
+  good: "bg-[var(--tile-good)] border-good-line",
+  mid: "bg-[var(--tile-mid)] border-mid-line",
+  bad: "bg-[var(--tile-bad)] border-bad-line",
+  faint: "bg-card border-line",
+};
+export const toneBar: Record<Tone, string> = { good: "bg-good", mid: "bg-mid", bad: "bg-bad", faint: "bg-faint" };
+
+export function useTone() {
+  const { cfg } = useStore();
+  return (r: Rec) => tone(r, cfg);
+}
+
+/** "68%" colored by the legend. */
+export function Pct({ rec, className }: { rec: Rec; className?: string }) {
+  const t = useTone()(rec);
+  if (!rec.n) return <span className={cx("text-faint", className)}>–</span>;
+  return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
+}
+
+export function RecText({ rec, className }: { rec: Rec; className?: string }) {
+  return <span className={cx("text-sub", className)}>{fmtRec(rec)}</span>;
+}
+
+export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex h-[22px] min-w-[58px] items-center justify-center rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
+        res === "W" && "border-good-line bg-good-bg text-good",
+        res === "L" && "border-bad-line bg-bad-bg text-bad",
+        res === "D" && "border-line bg-muted text-fg2",
+        res === "live" && "border-[color:var(--match)] bg-card text-[color:var(--match)]",
+        res === "" && "border-line bg-card text-sub",
+        className,
+      )}
+    >
+      {text ?? res}
+    </span>
+  );
+}
+
+export function TagChip({ name, className }: { name: string; className?: string }) {
+  const { cfg } = useStore();
+  const color = cfg.tags.find((t) => t.name === name)?.color ?? "#71717a";
+  return (
+    <span
+      className={cx("inline-flex h-[22px] max-w-full items-center truncate rounded-full border px-2 text-[11px] font-medium", className)}
+      style={{ color, borderColor: `${color}55`, background: `${color}14` }}
+      title={name}
+    >
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+export function Empty({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("flex h-24 items-center justify-center text-[13px] text-faint", className)}>{children}</div>;
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-b-2 border-line bg-card px-1 text-[10px] text-sub">{children}</kbd>;
+}
+
+/** Thin win/loss bar under a hero or comp. */
+export function WLBar({ rec }: { rec: Rec }) {
+  if (!rec.n) return <div className="h-1 rounded bg-muted" />;
+  return (
+    <div className="flex h-1 overflow-hidden rounded bg-muted">
+      <div className="bg-good" style={{ width: `${(rec.w / rec.n) * 100}%` }} />
+      <div className="bg-faint" style={{ width: `${(rec.d / rec.n) * 100}%` }} />
+      <div className="bg-bad" style={{ width: `${(rec.l / rec.n) * 100}%` }} />
+    </div>
+  );
+}
