@@ -54,13 +54,14 @@ export function MapsPage() {
               <div ref={boardRef} className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
                 {columns.map((c) => (
                   <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
-                    <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
-                      <ModeIcon mode={c.mode.name} size={22} />
-                      <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
-                      <span className="flex shrink-0 flex-col items-end leading-tight">
-                        <Pct rec={c.rec} className="text-[15px]" />
-                        <RecText rec={c.rec} className="text-[11px]" />
-                      </span>
+                    {/* Two rows so the record (with its bars) never squeezes the mode name. */}
+                    <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
+                      <div className="flex items-center gap-2">
+                        <ModeIcon mode={c.mode.name} size={22} />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
+                        <Pct rec={c.rec} className="shrink-0 text-[15px]" />
+                      </div>
+                      <div className="flex justify-end"><RecText rec={c.rec} className="text-[11px]" /></div>
                     </div>
                     {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={boardNarrow ? shortMap(t.name, cfg.maps.find((m) => m.name === t.name)) : t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                   </div>
@@ -84,14 +85,18 @@ function Tile({ name, label, rec, flags, active, onClick }: { name: string; labe
       type="button"
       onClick={onClick}
       title={flags.length ? `${name} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : name}
-      className={cx("grid h-[50px] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-lg border px-2.5 py-1 text-left", toneTile[t], active && "ring-2 ring-primary")}
+      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[t], active && "ring-2 ring-primary")}
     >
-      <span className={cx("truncate font-medium", t === "faint" && "text-sub")}>{label}</span>
-      <span className={cx("text-right font-semibold", rec.n ? toneText[t] : "text-faint")}>{rec.n ? `${pct(rec)}%` : "–"}</span>
-      <span className="truncate text-[11px] font-medium text-bad">
-        {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
+      <span className="flex items-center gap-2">
+        <span className={cx("min-w-0 flex-1 truncate font-medium", t === "faint" && "text-sub")}>{label}</span>
+        <span className={cx("shrink-0 font-semibold", rec.n ? toneText[t] : "text-faint")}>{rec.n ? `${pct(rec)}%` : "–"}</span>
       </span>
-      <span className="flex items-center justify-end gap-1.5 text-[11px] text-sub"><SampleBars n={rec.n} />{rec.n ? fmtRec(rec) : "Not played"}</span>
+      <span className="flex items-center gap-2 text-[11px]">
+        <span className="min-w-0 flex-1 truncate font-medium text-bad">
+          {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
+        </span>
+        {rec.n ? <RecText rec={rec} className="shrink-0" /> : <span className="text-sub">Not played</span>}
+      </span>
     </button>
   );
 }
@@ -197,7 +202,7 @@ export function Strip({ items, compact }: { items: { hero: string; rec: Rec }[];
       {items.map((e) => (
         <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5", compact ? "w-[34px]" : "w-[52px]")}>
           <Portrait hero={e.hero} size={compact ? 30 : 36} />
-          <span className="text-[11px] text-sub">{e.rec.n}×</span>
+          <span className="inline-flex items-center gap-0.5 text-[11px] text-sub"><SampleBars n={e.rec.n} />{e.rec.n}×</span>
           <span className={cx("text-[11px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
         </div>
       ))}

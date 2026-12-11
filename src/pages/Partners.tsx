@@ -2,9 +2,9 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
-import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
+import { emptyRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Partner } from "../lib/types";
 import { uid } from "../lib/workbook";
@@ -66,7 +66,7 @@ export function PartnersPage() {
                       <td>{p.rating ? <span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", RATING_CLS[p.rating])}>{p.rating}</span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{p.skill || "–"}</td>
                       <td className="n">{st?.scrims ?? 0}</td>
-                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><span className="text-sub">{fmtRec(st.maps)}</span><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
+                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><RecText rec={st.maps} /><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{st?.last ? fmtDate(st.last, false) : "–"}</td>
                       <td className="text-sub">{wide ? p.note : ""}</td>
                     </tr>

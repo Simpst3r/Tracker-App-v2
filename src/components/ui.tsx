@@ -146,8 +146,14 @@ export function Pct({ rec, className }: { rec: Rec; className?: string }) {
   return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
 }
 
-export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  return <span className={cx("text-sub", className)}>{fmtRec(rec)}</span>;
+/** "16–8 (24)" with the data-amount bars in front, so every record shows how much it rests on. */
+export function RecText({ rec, className, bars = true }: { rec: Rec; className?: string; bars?: boolean }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-sub", className)}>
+      {bars && <SampleBars n={rec.n} />}
+      <span className="truncate">{fmtRec(rec)}</span>
+    </span>
+  );
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {

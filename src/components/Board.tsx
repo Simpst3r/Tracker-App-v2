@@ -18,13 +18,13 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
         const tiles = [...groupRec(list, (v) => v.g.map).entries()].map(([map, r]) => ({ map, rec: r })).sort(byPct);
         return (
           <div key={m.name} className="flex min-w-0 flex-col gap-2">
-            <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
-              <ModeIcon mode={m.name} size={22} />
-              <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
-              <span className="flex shrink-0 flex-col items-end leading-tight">
-                <Pct rec={rec} />
-                <RecText rec={rec} className="text-[11px]" />
-              </span>
+            <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
+              <div className="flex items-center gap-2">
+                <ModeIcon mode={m.name} size={22} />
+                <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
+                <Pct rec={rec} className="shrink-0" />
+              </div>
+              <div className="flex justify-end"><RecText rec={rec} className="text-[11px]" /></div>
             </div>
             {tiles.map((t) => {
               const tn = tone(t.rec);
@@ -34,15 +34,16 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
                   key={t.map}
                   {...(onPick ? { type: "button" as const, onClick: () => onPick(sel === t.map ? null : t.map) } : {})}
                   className={cx(
-                    "grid h-[46px] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-lg border px-2.5 py-1 text-left",
+                    "flex h-[46px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left",
                     toneTile[tn],
                     sel === t.map && "ring-2 ring-primary",
                   )}
                 >
-                  <span className={cx("truncate font-medium", tn === "faint" && "text-sub")}>{t.map}</span>
-                  <span className={cx("text-right font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
-                  <span />
-                  <span className="flex items-center justify-end gap-1.5 text-[11px] text-sub"><SampleBars n={t.rec.n} />{fmtRec(t.rec)}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{t.map}</span>
+                    <span className={cx("shrink-0 font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
+                  </span>
+                  <span className="flex justify-end"><RecText rec={t.rec} className="text-[11px]" /></span>
                 </Tag>
               );
             })}
@@ -79,8 +80,8 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
             {g.items.map((e) => (
               <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
                 <Portrait hero={e.hero} size={32} />
-                <span className={cx("text-[12px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
-                <span className="text-[10px] text-sub">{fmtRec(e.rec)}</span>
+                <span className={cx("inline-flex items-center gap-1 text-[12px] font-semibold", toneText[tone(e.rec)])}><SampleBars n={e.rec.n} />{pct(e.rec)}%</span>
+                <RecText rec={e.rec} bars={false} className="text-[10px]" />
               </div>
             ))}
           </div>

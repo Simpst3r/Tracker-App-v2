@@ -5,7 +5,7 @@ import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { HeroPicker } from "../components/pickers";
 import { Button, Card, CardHead, cx, Empty, Input, PageHead, Pct, RecText, WLBar } from "../components/ui";
-import { applyFilter, byPct, compMatches, fmtRec, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
+import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
 import { uid } from "../lib/workbook";
@@ -128,7 +128,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
             {e.compId
               ? <Input value={e.name} onChange={(ev) => editComp((c) => (c.name = ev.target.value))} className="h-[30px] w-[220px] border-transparent px-1 text-[16px] font-semibold hover:border-line" />
               : <h2 className="m-0 text-[16px] font-semibold text-sub">Unnamed lineup</h2>}
-            <p className="m-0 px-1 text-[13px] text-sub">{fmtRec(e.rec)} · <Pct rec={e.rec} /></p>
+            <p className="m-0 flex items-center gap-1 px-1 text-[13px] text-sub"><RecText rec={e.rec} /> · <Pct rec={e.rec} /></p>
           </div>
         </div>
         {e.compId

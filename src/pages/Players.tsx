@@ -3,7 +3,7 @@ import { Portrait, RoleIcon } from "../components/art";
 import { AgainstHead, MatchupGrid, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { Card, CardHead, cx, Empty, PageHead, Pct, RecText, WLBar } from "../components/ui";
-import { applyFilter, byPct, fmtRec, groupRec, playerHeroes, record, views } from "../lib/stats";
+import { applyFilter, byPct, groupRec, playerHeroes, record, views } from "../lib/stats";
 import { useTeam } from "../lib/store";
 
 export function PlayersPage() {
@@ -79,7 +79,7 @@ export function PlayersPage() {
             {current ? <Portrait hero={current} size={44} /> : null}
             <div className="min-w-0">
               <h2 className="m-0 truncate text-[18px] font-semibold">{player || "No player"}{current ? ` · ${current}` : ""}</h2>
-              <p className="m-0 text-[13px] text-sub">{fmtRec(rec)} · <span className="font-semibold"><Pct rec={rec} /></span></p>
+              <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={rec} /> · <span className="font-semibold"><Pct rec={rec} /></span></p>
             </div>
           </div>
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
