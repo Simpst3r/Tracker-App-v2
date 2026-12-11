@@ -100,7 +100,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           <button
             key={id}
             type="button"
-            title={open ? undefined : label}
+            title={open ? undefined : id === "review" && openReviews ? `${label} · ${openReviews} open` : label}
             onClick={() => setPage(id)}
             disabled={!data && id !== "settings"}
             className={cx(
@@ -114,7 +114,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
             {id === "review" && openReviews > 0 && (
               open
                 ? <span className="rounded-full bg-bad-bg px-1.5 text-[11px] font-semibold text-bad">{openReviews}</span>
-                : <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-bad" />
+                : <span className="absolute -top-0.5 right-0.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-card">{openReviews > 99 ? "99+" : openReviews}</span>
             )}
           </button>
         ))}

@@ -1,6 +1,6 @@
 import { Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
+import { MapBanner, MapTag, RoleIcon } from "../components/art";
 import { LineupDetail, ReplayCode, ScoreDetail } from "../components/ScoreDetail";
 import { fmtDate } from "../components/pickers";
 import { Button, Card, cx, Label, PageHead, ResultChip, Seg, Select, SidePanel, TagChip } from "../components/ui";
@@ -119,13 +119,8 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
           <ScoreDetail g={g} scoring={scoring} />
         </div>
         <LineupDetail g={g} />
-        <div className="grid grid-cols-2 gap-3">
-          <span className="flex h-[30px] items-center gap-2 text-[12px] text-sub">Our ban {g.ourBan ? <><Portrait hero={g.ourBan} size={24} /><span className="truncate text-fg2">{g.ourBan}</span></> : "–"}</span>
-          <span className="flex h-[30px] items-center gap-2 text-[12px] text-sub">Their ban {g.theirBan ? <><Portrait hero={g.theirBan} size={24} /><span className="truncate text-fg2">{g.theirBan}</span></> : "–"}</span>
-        </div>
-        <div className="flex h-[34px] items-center gap-2">
-          <Label className="w-[44px]">Replay</Label>
-          <ReplayCode code={g.replay} className="!h-[28px] !px-2 !text-[13px]" />
+        <div className="flex h-[34px] items-center">
+          <ReplayCode code={g.replay} className="!h-[30px] !gap-1.5 !px-2.5 !text-[14px] !font-semibold" />
         </div>
         <div className="flex h-[30px] items-center gap-2 text-[12px] text-sub">
           <span>Requested by</span>

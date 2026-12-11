@@ -535,7 +535,7 @@ function Legend() {
           <WorthRow on={W.dropping.on} onToggle={(b) => setW("dropping", { on: b })} name="Dropping" help="Recent win % fell versus every game before the window."
             a={<><Num value={W.dropping.drop} onChange={(n) => setW("dropping", { drop: n })} /><span>points down</span></>}
             b={<><Num value={W.dropping.days} min={7} max={120} onChange={(n) => setW("dropping", { days: n })} /><span>day window</span></>} />
-          <WorthRow on={W.problemHero.on} onToggle={(b) => setW("problemHero", { on: b })} name="Problem hero" help="Our win % against one enemy hero on this map is at or under the limit."
+          <WorthRow on={W.problemHero.on} onToggle={(b) => setW("problemHero", { on: b })} name="Problem hero" help="Win % vs one Them hero on this map is at or under the limit."
             a={<><Num value={W.problemHero.pct} onChange={(n) => setW("problemHero", { pct: n })} /><span>% or less</span></>}
             b={<><Num value={W.problemHero.min} min={1} onChange={(n) => setW("problemHero", { min: n })} /><span>+ maps</span></>} />
         </div>

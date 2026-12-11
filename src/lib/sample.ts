@@ -173,11 +173,20 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
         const wm = int(5, 95);
         w = attack(c, wm); l = attack(lc, lc === c ? Math.max(0, wm - int(1, 40)) : int(0, 90));
       }
+      let otW: Attack | null = null, otL: Attack | null = null;
+      if (w.caps >= 3 && l.caps >= 3 && chance(0.6)) {
+        // Both finished: an overtime round with the banked time decides it.
+        otW = attack(int(0, 2), int(5, 60));
+        otL = chance(0.5) ? attack(otW.caps, Math.max(0, otW.meters! - int(1, 30))) : attack(Math.max(0, otW.caps - 1), otW.caps ? int(0, 80) : 0);
+        if (otL.caps === otW.caps && otL.meters! >= otW.meters!) otL.meters = Math.max(0, otW.meters! - 1);
+        if (otW.meters === 0 && otL.meters === 0 && otW.caps === otL.caps) otW.meters = 5;
+      }
       if (res === "W") { g.us = w; g.them = l; } else { g.us = l; g.them = w; }
+      if (otW && otL) g.ot = [res === "W" ? { us: otW, them: otL } : { us: otL, them: otW }];
     }
   };
 
-  const makeGame = (s: Series, order: number, map: string, mode: string, progress: number): Game => {
+  const makeGame = (s: Series, order: number, map: string, progress: number): Game => {
     const { ours, arch } = lineup();
     const theirs = enemy();
     let p = (s.type === "Scrim" ? 0.55 : 0.5) + (mapStrength.get(map) ?? 0) - (oppStrength.get(s.opponent) ?? 0)
@@ -189,7 +198,7 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     const theirHeroes = new Set(theirs.flatMap((x) => x.heroes));
     const g: Game = {
       id: uid(), seriesId: s.id, order, map, result: res, points: [],
-      us: attack(0, null), them: attack(0, null), pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
+      us: attack(0, null), them: attack(0, null), ot: [], pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
       ourBan: "", theirBan: "",
       ours, theirs, replay: chance(0.7) ? Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTVWXYZ0123456789"[int(0, 31)]).join("") : "",
     };
@@ -198,11 +207,39 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     g.ourBan = pick(free) ?? "";
     g.theirBan = pick(free.filter((h) => h !== g.ourBan)) ?? "";
     scoreGame(g, map, res, pool.find((m) => m.name === map)?.points ?? []);
-    void mode;
     return g;
   };
 
-  const MATCH_ORDER = ["Control", "Hybrid", "Flashpoint", "Push", "Escort"];
+  /** Play one series the way it's played: map 1 is Control, then the loser of each map picks the next
+   * mode from those not played yet. Once 5 maps are in, every mode opens up again. Maps never repeat. */
+  const playSeries = (s: Series, progress: number, done: (gs: Game[]) => boolean, noDraws: boolean) => {
+    const modes = [...new Set(pool.map((m) => m.mode))];
+    const out: Game[] = [];
+    const used = new Set<string>();
+    let mode = modes.includes("Control") ? "Control" : modes[0];
+    while (!done(out)) {
+      const choices = pool.filter((m) => m.mode === mode && !used.has(m.name));
+      const m = choices.length ? pick(choices) : pick(pool.filter((x) => !used.has(x.name)));
+      if (!m) break;
+      used.add(m.name);
+      const g = makeGame(s, out.length + 1, m.name, progress);
+      if (noDraws && g.result === "D") { g.result = "W"; scoreGame(g, m.name, "W", m.points); }
+      out.push(g);
+      const played = new Set(out.map((x) => pool.find((p) => p.name === x.map)?.mode));
+      const open = out.length >= 5 ? modes.filter((x) => x !== m.mode) : modes.filter((x) => !played.has(x));
+      const left = open.filter((x) => pool.some((p) => p.mode === x && !used.has(p.name)));
+      // The loser picks. When we lost, lean toward our better modes; when they lost, toward our worse ones.
+      const ourEdge = (x: string) => {
+        const ms = pool.filter((p) => p.mode === x && !used.has(p.name));
+        return ms.reduce((t, p) => t + (mapStrength.get(p.name) ?? 0), 0) / Math.max(1, ms.length);
+      };
+      const ranked = [...left].sort((a, b) => ourEdge(b) - ourEdge(a));
+      const lean = chance(0.6);
+      mode = !ranked.length ? pick(modes) : !lean ? pick(ranked) : g.result === "L" ? ranked[0] : ranked[ranked.length - 1];
+    }
+    games.push(...out);
+  };
+
   let d = start;
   while (d <= end) {
     const dow = new Date(d + "T12:00:00").getDay();
@@ -211,34 +248,29 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
       const s: Series = { id: uid(), date: d, type: "Scrim", tournament: "", opponent: pick(PARTNERS)[0], favorite: false, live: false, note: "" };
       series.push(s);
       const n = chance(0.35) ? 6 : int(4, 6);
-      shuffle(pool).slice(0, n).forEach((m, i) => games.push(makeGame(s, i + 1, m.name, m.mode, progress)));
+      playSeries(s, progress, (gs) => gs.length >= n, false);
     }
     if (dow === 6 || dow === 0) {
       const t = dow === 6 ? tournaments[0] : tournaments[1] ?? tournaments[0];
       const s: Series = { id: uid(), date: d, type: "Match", tournament: t, opponent: pick(MATCH_TEAMS), favorite: false, live: false, note: "" };
       series.push(s);
-      let w = 0, l = 0, i = 0;
-      const used = new Set<string>();
-      while (w < 3 && l < 3 && i < 7) {
-        const mode = MATCH_ORDER[i % MATCH_ORDER.length];
-        const choices = pool.filter((m) => m.mode === mode && !used.has(m.name));
-        const m = choices.length ? pick(choices) : pick(pool.filter((x) => !used.has(x.name)));
-        used.add(m.name);
-        const g = makeGame(s, i + 1, m.name, m.mode, progress);
-        if (g.result === "D") { g.result = "W"; scoreGame(g, m.name, "W", m.points); }
-        if (g.result === "W") w++; else l++;
-        games.push(g);
-        i++;
-      }
+      const first3 = (gs: Game[]) => gs.filter((g) => g.result === "W").length >= 3 || gs.filter((g) => g.result === "L").length >= 3;
+      playSeries(s, progress, first3, true);
     }
     d = addDays(d, 1);
   }
   shuffle(series).slice(0, 2).forEach((s) => (s.favorite = true));
 
   const partners: Partner[] = PARTNERS.map(([name, rating, skill]) => ({
-    id: uid(), name, rating, skill, discord: `${name.toLowerCase().replace(/\s+/g, "")}_mgr`,
+    id: uid(), name, rating, skill, discords: [`${name.toLowerCase().replace(/\s+/g, "")}_mgr`, ...(chance(0.4) ? [`${name.toLowerCase().replace(/\s+/g, "")}_coach`] : [])],
     note: rating === "Bad" ? "Often late, leaves early." : rating === "Good" ? "Reliable, good comms." : "",
-    players: SLOT_ROLES.map((role) => ({ tag: `${pick(TAG_NAMES)}#${int(1000, 99999)}`, role })),
+    ...(() => {
+      const names = shuffle(TAG_NAMES).slice(0, 5);
+      return {
+        players: SLOT_ROLES.map((role, i) => ({ name: names[i], role })),
+        tags: names.map((n) => `${n}#${int(1000, 99999)}`),
+      };
+    })(),
   }));
 
   const losses = games.filter((g) => g.result === "L");

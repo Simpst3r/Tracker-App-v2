@@ -300,3 +300,18 @@ export function InputCopy({ value, onChange, placeholder, className, inputClassN
     </div>
   );
 }
+
+/** Sample size at a glance: 1–3 bars (3+ played, 8+, 15+). Under the faded limit shows none. */
+export const SAMPLE_STEPS = [8, 15];
+export function SampleBars({ n, className }: { n: number; className?: string }) {
+  const { cfg } = useStore();
+  if (n < cfg.legend.minGames) return null;
+  const lvl = 1 + SAMPLE_STEPS.filter((s) => n >= s).length;
+  return (
+    <span title={`${n} played`} className={cx("inline-flex h-[10px] shrink-0 items-end gap-[2px]", className)} aria-label={`${n} played`}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={cx("w-[3px] rounded-[1px]", i < lvl ? "bg-sub" : "bg-line")} style={{ height: 4 + i * 3 }} />
+      ))}
+    </span>
+  );
+}

@@ -39,7 +39,7 @@ export function PartnersPage() {
 
   const addTeam = () => {
     const id = uid();
-    update((d) => d.partners.push({ id, name: "New team", rating: "", skill: "", discord: "", note: "", players: [] }));
+    update((d) => d.partners.push({ id, name: "New team", rating: "", skill: "", discords: [], tags: [], note: "", players: [] }));
     setSel(id);
   };
 
@@ -88,7 +88,7 @@ export function PartnersPage() {
 function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
   const { data, update } = useTeam();
   const [confirm, setConfirm] = useState(false);
-  const ensure = (x: Partner) => { if (!x.players.length) x.players.push({ tag: "", role: "" }); };
+  const ensure = (x: Partner) => { if (!x.players.length) x.players.push({ name: "", role: "" }); };
   const edit = (fn: (x: Partner) => void) => update((d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
   const recent = data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
@@ -116,21 +116,20 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
               </button>
             ))}
           </div>
-          <Label>Discord</Label>
-          <InputCopy value={p.discord} placeholder="Contact" onChange={(v) => edit((x) => (x.discord = v))} title="Copy Discord" />
         </div>
+        <StringList label="Discord" values={p.discords} placeholder="Contact" mono={false}
+          set={(fn) => edit((x) => fn(x.discords))} />
+        <StringList label="Battletags" values={p.tags} placeholder="Name#1234" mono copyAll
+          set={(fn) => edit((x) => fn(x.tags))} />
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
-            <Label>Battletags</Label>
-            <span className="flex items-center gap-1">
-              <CopyButton text={p.players.map((x) => x.tag.trim()).filter(Boolean).join("\n")} label="Copy all" title="Copy every battletag, one per line" />
-              <Button size="sm" variant="ghost" onClick={() => edit((x) => { ensure(x); x.players.push({ tag: "", role: "" }); })}><Plus size={13} />Add more</Button>
-            </span>
+            <Label>Roster</Label>
+            <Button size="sm" variant="ghost" onClick={() => edit((x) => { ensure(x); x.players.push({ name: "", role: "" }); })}><Plus size={13} />Add more</Button>
           </div>
-          {(p.players.length ? p.players : [{ tag: "", role: "" as const }]).map((pl, i) => (
+          {(p.players.length ? p.players : [{ name: "", role: "" as const }]).map((pl, i) => (
             <div key={i} className="flex items-center gap-2">
               <RoleIcon role={pl.role} />
-              <InputCopy value={pl.tag} placeholder="Name#1234" onChange={(v) => edit((x) => { ensure(x); x.players[i].tag = v; })} className="flex-1" inputClassName="h-[30px] font-mono text-[12px]" title="Copy battletag" />
+              <Input value={pl.name} placeholder="Player" onChange={(e) => edit((x) => { ensure(x); x.players[i].name = e.target.value; })} className="h-[30px] flex-1" />
               <Select value={pl.role} onChange={(e) => edit((x) => { ensure(x); x.players[i].role = e.target.value as typeof pl.role; })} className="h-[30px] w-[118px] shrink-0">
                 <option value="">Role</option><option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
               </Select>
@@ -167,5 +166,30 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
         </div>
       </div>
     </Card>
+  );
+}
+
+/** A list of text values that starts with one empty box; each value has copy built in. */
+function StringList({ label, values, placeholder, mono, copyAll, set }: {
+  label: string; values: string[]; placeholder: string; mono: boolean; copyAll?: boolean; set: (fn: (list: string[]) => void) => void;
+}) {
+  const shown = values.length ? values : [""];
+  const ensure = (list: string[]) => { if (!list.length) list.push(""); };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-7 items-center justify-between">
+        <Label>{label}</Label>
+        <span className="flex items-center gap-1">
+          {copyAll && <CopyButton text={values.map((x) => x.trim()).filter(Boolean).join("\n")} label="Copy all" title={`Copy every ${label.toLowerCase()}, one per line`} />}
+          <Button size="sm" variant="ghost" onClick={() => set((l) => { ensure(l); l.push(""); })}><Plus size={13} />Add more</Button>
+        </span>
+      </div>
+      {shown.map((v, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <InputCopy value={v} placeholder={placeholder} onChange={(t) => set((l) => { ensure(l); l[i] = t; })} className="flex-1" inputClassName={cx("h-[30px]", mono && "font-mono text-[12px]")} title={`Copy ${label.toLowerCase()}`} />
+          {shown.length > 1 && <Button size="icon-sm" variant="ghost" aria-label="Remove" onClick={() => set((l) => { l.splice(i, 1); })}><X size={14} /></Button>}
+        </div>
+      ))}
+    </div>
   );
 }

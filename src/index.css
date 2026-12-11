@@ -29,6 +29,12 @@
   --portrait: #e4e4e7;
   --scrim: #0d9488;
   --match: #4f46e5;
+  --us: #1d4ed8;
+  --us-bg: #eff6ff;
+  --us-line: #dbeafe;
+  --them: #c2410c;
+  --them-bg: #fff7ed;
+  --them-line: #ffedd5;
   color-scheme: light;
 }
 
@@ -59,6 +65,12 @@
   --portrait: #27272a;
   --scrim: #2bb3a3;
   --match: #818cf8;
+  --us: #93c5fd;
+  --us-bg: #0b1730;
+  --us-line: #1e3a6e;
+  --them: #fdba74;
+  --them-bg: #23130a;
+  --them-line: #5a2a10;
   color-scheme: dark;
 }
 
@@ -75,6 +87,12 @@
   --color-faint: var(--faint);
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);
+  --color-us: var(--us);
+  --color-us-bg: var(--us-bg);
+  --color-us-line: var(--us-line);
+  --color-them: var(--them);
+  --color-them-bg: var(--them-bg);
+  --color-them-line: var(--them-line);
   --color-good: var(--good);
   --color-good-bg: var(--good-bg);
   --color-good-line: var(--good-line);
@@ -105,7 +123,9 @@ body {
 }
 
 /* No horizontal scrolling anywhere: content truncates instead. */
-* { min-width: 0; }
+* { min-width: 0; text-overflow: ellipsis; }
+/* Text that gets squeezed ends in "…" instead of being clipped away. */
+:where(.flex, .inline-flex, .grid) > :where(span, label, p, h2, h3) { overflow: hidden; }
 .scroll-y { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .truncate-all { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

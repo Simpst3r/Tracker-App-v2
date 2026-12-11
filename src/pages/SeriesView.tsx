@@ -1,5 +1,6 @@
 import { Pencil, X } from "lucide-react";
-import { MapBanner, ModeIcon, Portrait, useMapDef } from "../components/art";
+import { MapBanner, ModeIcon, useMapDef } from "../components/art";
+import { ReviewFlag } from "../components/ReviewFlag";
 import { fmtDate } from "../components/pickers";
 import { LineupDetail, ReplayCode, ScoreDetail, useScoring } from "../components/ScoreDetail";
 import { Button, ResultChip, TagChip } from "../components/ui";
@@ -39,6 +40,7 @@ export function SeriesView({ seriesId, onEdit, onClose }: { seriesId: string; on
 }
 
 function MapCard({ g, i }: { g: Game; i: number }) {
+  const tint = localStorage.getItem("tt-tint") === "1";
   const def = useMapDef(g.map);
   const scoring = useScoring(g.map);
   const score = scoreLine(g, scoring);
@@ -50,19 +52,16 @@ function MapCard({ g, i }: { g: Game; i: number }) {
           {def && <ModeIcon mode={def.mode} size={18} solid />}
           <span className="truncate text-[14px] font-semibold">{g.map || "No map"}</span>
           <span className="ml-auto flex items-center gap-2">
-            {score && <span className="text-[12px] opacity-90">{score}</span>}
+            {score && <span className="truncate text-[12px] opacity-90">{score}</span>}
+            <ReplayCode code={g.replay} onArt className="!h-[28px] !gap-1.5 !px-2 !text-[13px]" />
             <ResultChip res={g.result} text={g.result ? { W: "Win", L: "Loss", D: "Draw" }[g.result] : "–"} />
           </span>
         </div>
       </MapBanner>
       <div className="flex flex-col gap-3 p-3">
         <ScoreDetail g={g} scoring={scoring} />
-        <LineupDetail g={g} />
-        <div className="flex h-[26px] items-center gap-4 text-[12px] text-sub">
-          <span className="flex items-center gap-1.5">Our ban {g.ourBan ? <Portrait hero={g.ourBan} size={22} /> : "–"}</span>
-          <span className="flex items-center gap-1.5">Their ban {g.theirBan ? <Portrait hero={g.theirBan} size={22} /> : "–"}</span>
-          <span className="ml-auto flex items-center gap-1.5">Replay <ReplayCode code={g.replay} /></span>
-        </div>
+        <LineupDetail g={g} tint={tint} />
+        <ReviewFlag g={g} />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Trash2, X } from "lucide-react";
+import { Ban, CalendarDays, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
@@ -8,9 +8,9 @@ import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
 import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
 import { seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
-import type { Attack, Game, Priority, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
+import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
 import { SLOT_ROLES } from "../lib/types";
-import { uid } from "../lib/workbook";
+import { ReviewFlag } from "../components/ReviewFlag";
 
 type Picker = { side: "ours" | "theirs"; i: number; k: number } | { ban: "ourBan" | "theirBan" } | null;
 
@@ -192,8 +192,8 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
 
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
                 <div className="flex items-center gap-4">
-                  <BanSlot label="Our ban" hero={g.ourBan} onPick={(h) => editGame((x) => (x.ourBan = h))} />
-                  <BanSlot label="Their ban" hero={g.theirBan} onPick={(h) => editGame((x) => (x.theirBan = h))} />
+                  <BanSlot label="Us" hero={g.ourBan} onPick={(h) => editGame((x) => (x.ourBan = h))} />
+                  <BanSlot label="Them" hero={g.theirBan} onPick={(h) => editGame((x) => (x.theirBan = h))} />
                 </div>
                 <div className="flex items-center gap-2">
                   <Label className="w-12 shrink-0">Replay</Label>
@@ -376,6 +376,29 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
         {attack("Us", g.us, (fn) => edit((x) => fn(x.us)), CHIP_GOOD)}
         {attack("Them", g.them, (fn) => edit((x) => fn(x.them)), CHIP_BAD)}
       </div>
+      {(g.ot ?? []).map((r, i) => (
+        <div key={i} className="flex flex-col gap-1.5">
+          <div className="flex h-6 items-center justify-between">
+            <span className="text-[12px] font-semibold text-fg2">Overtime{g.ot.length > 1 ? ` ${i + 1}` : ""}</span>
+            {i === g.ot.length - 1 && (
+              <Button size="icon-sm" variant="ghost" title="Remove this overtime round" onClick={() => edit((x) => { x.ot.splice(i, 1); })}><X size={14} /></Button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {attack("Us", r.us, (fn) => edit((x) => fn(x.ot[i].us)), CHIP_GOOD)}
+            {attack("Them", r.them, (fn) => edit((x) => fn(x.ot[i].them)), CHIP_BAD)}
+          </div>
+        </div>
+      ))}
+      {(() => {
+        const last = g.ot?.length ? g.ot[g.ot.length - 1] : g;
+        return last.us.caps >= 3 && last.them.caps >= 3 ? (
+          <Button size="sm" className="self-start" title="Both teams finished: add the round played with the banked time"
+            onClick={() => edit((x) => { x.ot = [...(x.ot ?? []), { us: { caps: 0, meters: null, time: "" }, them: { caps: 0, meters: null, time: "" } }]; })}>
+            <Plus size={13} />Overtime round
+          </Button>
+        ) : null;
+      })()}
       <div className={cx("h-4 text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.res ? sum.text : ""}</div>
     </div>
   );
@@ -457,58 +480,13 @@ function BanSlot({ label, hero, onPick }: { label: string; hero: string; onPick:
   const [open, setOpen] = useState(false);
   return (
     <div className="relative flex items-center gap-2">
-      <Label className="shrink-0">{label}</Label>
+      <Label className="flex shrink-0 items-center gap-1"><Ban size={13} />{label}</Label>
       {hero ? (
         <button type="button" title={hero} onClick={() => setOpen(true)} className="rounded-md"><Portrait hero={hero} size={30} /></button>
       ) : (
-        <button type="button" aria-label={label} onClick={() => setOpen(true)} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
+        <button type="button" aria-label={`${label} ban`} onClick={() => setOpen(true)} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
       )}
       {open && <HeroPicker open onClose={() => setOpen(false)} onPick={onPick} onRemove={hero ? () => onPick("") : undefined} className="bottom-10 left-0" />}
-    </div>
-  );
-}
-
-function ReviewFlag({ g }: { g: Game }) {
-  const { data, update } = useTeam();
-  const r = data.reviews.find((x) => x.gameId === g.id);
-  const people = ["Coach", ...data.players.filter((p) => p.active).map((p) => p.name)];
-  const setPri = (p: Priority) => update((d) => {
-    const ex = d.reviews.find((x) => x.gameId === g.id);
-    if (ex && ex.priority === p && ex.notes.length === 0) d.reviews = d.reviews.filter((x) => x !== ex);
-    else if (ex) ex.priority = p;
-    else d.reviews.push({ id: uid(), gameId: g.id, priority: p, requestedBy: "Coach", forWho: "Team", done: false, created: today(), notes: [] });
-  });
-  const edit = (fn: (x: NonNullable<typeof r>) => void) => update((d) => { const x = d.reviews.find((y) => y.gameId === g.id); if (x) fn(x); });
-  return (
-    <div className="flex h-[34px] items-center gap-3">
-      <Label className="w-12 shrink-0">Review</Label>
-      <div className="flex gap-1">
-        {(["High", "Medium", "Low"] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => setPri(p)}
-            className={cx(
-              "h-[28px] rounded-md border px-2.5 text-[12px] font-medium",
-              r?.priority === p
-                ? p === "High" ? "border-bad bg-bad-bg text-bad" : p === "Medium" ? "border-mid bg-mid-bg text-mid" : "border-sub bg-muted text-fg"
-                : "border-line bg-card text-sub hover:bg-muted",
-            )}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
-      {r && (
-        <>
-          <Select aria-label="Requested by" value={r.requestedBy} onChange={(e) => edit((x) => (x.requestedBy = e.target.value))} className="h-[28px] w-[120px]">
-            {[...new Set([...people, r.requestedBy])].map((p) => <option key={p} value={p}>By {p}</option>)}
-          </Select>
-          <Select aria-label="For" value={r.forWho} onChange={(e) => edit((x) => (x.forWho = e.target.value))} className="h-[28px] w-[120px]">
-            {[...new Set(["Team", ...people.slice(1), r.forWho])].map((p) => <option key={p} value={p}>For {p}</option>)}
-          </Select>
-        </>
-      )}
     </div>
   );
 }

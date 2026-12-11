@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { Ban, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { payloadSummary } from "../lib/score";
 import { useTeam } from "../lib/store";
@@ -43,49 +43,74 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
     );
   }
   const sum = payloadSummary(g);
-  const row = (label: string, a: Attack, on: string) => (
-    <div className="grid h-[30px] grid-cols-[40px_auto_minmax(0,1fr)] items-center gap-2">
-      <span className="text-[12px] text-sub">{label}</span>
-      <span className="flex gap-1">{["A", "B", "C"].map((c, i) => <span key={c} className={cx(CHIP, a.caps > i ? on : OFF)}>{c}</span>)}</span>
+  const side = (a: Attack, on: string) => (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="flex shrink-0 gap-1">{["A", "B", "C"].map((c, i) => <span key={c} className={cx(CHIP, a.caps > i ? on : OFF)}>{c}</span>)}</span>
       <span className="truncate text-[12px] text-fg2">
-        {a.caps >= 3 ? (a.time ? `Finished, ${a.time} left` : "Finished")
+        {a.caps >= 3 ? (a.time ? `Full, ${a.time} left` : "Full")
           : a.caps === 0 ? (a.meters ? `${a.meters}m short of A` : "No progress")
           : a.meters ? `+${a.meters}m past ${"ABC"[a.caps - 1]}` : `Held at ${"ABC"[a.caps - 1]}`}
       </span>
-    </div>
+    </span>
   );
+  const rounds = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
   return (
     <div className="flex flex-col gap-1">
-      {row("Us", g.us, GOOD)}
-      {row("Them", g.them, BAD)}
+      <div className="grid h-5 grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 text-[11px] text-sub">
+        <span />
+        <span>Us</span>
+        <span>Them</span>
+      </div>
+      {rounds.map((r, i) => (
+        <div key={i} className="grid h-[28px] grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3">
+          <span className="text-[11px] font-medium text-sub">{i ? `OT${rounds.length > 2 ? i : ""}` : "R1"}</span>
+          {side(r.us, GOOD)}
+          {side(r.them, BAD)}
+        </div>
+      ))}
       {sum.res && <span className={cx("text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.text}</span>}
     </div>
   );
 }
 
 /** Both lineups as two rows (Us, then Them), one column per slot, swaps shown with ›. */
-export function LineupDetail({ g }: { g: Game }) {
+/** Both lineups plus bans. Us on top, Them below; each row ends with that side's ban.
+ * Role icons sit centered over each slot's first portrait. `tint` colors each side's whole row. */
+export function LineupDetail({ g, tint = false }: { g: Game; tint?: boolean }) {
   const { data } = useTeam();
   const roleOf = new Map(data.players.map((p) => [p.name, p.role]));
-  const cols = "grid grid-cols-[40px_repeat(5,minmax(0,1fr))] items-center gap-x-2";
+  const cols = "grid grid-cols-[34px_repeat(5,minmax(0,1fr))_30px] items-center gap-x-2 px-2";
   const heroes = (list: string[]) => (
     <span className="flex min-w-0 items-center gap-0.5" title={list.length > 1 ? `Swapped: ${list.join(" › ")}` : list[0]}>
       {list.length ? list.map((h, k) => (
-        <span key={h} className="flex items-center gap-0.5">
+        <span key={h} className="flex shrink-0 items-center gap-0.5">
           {k > 0 && <span className="text-[10px] text-faint">›</span>}
           <Portrait hero={h} size={k ? 20 : 26} />
         </span>
-      )) : <span className="text-[12px] text-faint">–</span>}
+      )) : <span className="flex w-[26px] justify-center text-[12px] text-faint">–</span>}
     </span>
   );
+  const ban = (hero: string) => hero
+    ? <span title={`Ban: ${hero}`}><Portrait hero={hero} size={26} /></span>
+    : <span className="flex w-[26px] justify-center text-[12px] text-faint">–</span>;
+  const row = (side: "us" | "them") => cx(
+    cols, "rounded-lg py-1.5",
+    tint ? (side === "us" ? "border border-us-line bg-us-bg" : "border border-them-line bg-them-bg") : "border border-transparent",
+  );
+  const label = (side: "us" | "them", text: string) => (
+    <span className={cx("text-[12px] font-medium", tint ? (side === "us" ? "text-us" : "text-them") : "text-sub")}>{text}</span>
+  );
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className={cols}>
+    <div className="flex flex-col gap-1">
+      <div className={cx(cols, "border border-transparent")}>
         <span />
-        {SLOT_ROLES.map((r, i) => <RoleIcon key={i} role={r} size={13} className="opacity-70" />)}
+        {SLOT_ROLES.map((r, i) => (
+          <span key={i} className="flex w-[26px] justify-center"><RoleIcon role={r} size={13} className="opacity-70" /></span>
+        ))}
+        <span className="flex w-[26px] justify-center text-sub" title="Ban"><Ban size={13} /></span>
       </div>
-      <div className={cols}>
-        <span className="text-[12px] text-sub">Us</span>
+      <div className={row("us")}>
+        {label("us", "Us")}
         {g.ours.map((s, i) => (
           <span key={i} className="flex min-w-0 flex-col gap-0.5">
             {heroes(s.heroes)}
@@ -95,28 +120,35 @@ export function LineupDetail({ g }: { g: Game }) {
             </span>
           </span>
         ))}
+        <span className="self-start">{ban(g.ourBan)}</span>
       </div>
-      <div className={cols}>
-        <span className="text-[12px] text-sub">Them</span>
+      <div className={row("them")}>
+        {label("them", "Them")}
         {g.theirs.map((s, i) => <span key={i}>{heroes(s.heroes)}</span>)}
+        {ban(g.theirBan)}
       </div>
     </div>
   );
 }
 
 /** Replay code shown as a button: click copies it. */
-export function ReplayCode({ code, className }: { code: string; className?: string }) {
+export function ReplayCode({ code, className, onArt }: { code: string; className?: string; onArt?: boolean }) {
   const [done, setDone] = useState(false);
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1200); return () => clearTimeout(t); }, [done]);
-  if (!code) return <span className={cx("text-[11px] text-faint", className)}>No code</span>;
+  if (!code) return <span className={cx("inline-flex items-center text-[11px]", onArt ? "text-white/70" : "text-faint", className)}>No code</span>;
   return (
     <button
       type="button"
       title="Copy replay code"
       onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(code); setDone(true); }}
-      className={cx("inline-flex h-[22px] items-center gap-1 rounded-md border border-line bg-card px-1.5 font-mono text-[11px] text-fg2 hover:border-sub hover:text-fg", className)}
+      className={cx(
+        "inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md border px-1.5 font-mono text-[11px]",
+        onArt ? "border-white/35 bg-black/35 font-semibold text-white backdrop-blur-sm hover:bg-black/55"
+          : "border-line bg-card text-fg2 hover:border-sub hover:text-fg",
+        className,
+      )}
     >
-      {done ? <Check size={12} className="text-good" /> : <Copy size={11} className="text-faint" />}
+      {done ? <Check size={13} className={onArt ? "text-white" : "text-good"} /> : <Copy size={12} className={onArt ? "text-white/80" : "text-faint"} />}
       {code}
     </button>
   );

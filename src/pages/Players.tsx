@@ -88,7 +88,7 @@ export function PlayersPage() {
               <ModeBoard vs={focus} sel={onMap} onPick={setMap} />
             </div>
             <div className="flex flex-col gap-2">
-              <AgainstHead title="Against enemy heroes · best first" map={onMap} onClear={() => setMap(null)} />
+              <AgainstHead title="Vs Them heroes · best first" map={onMap} onClear={() => setMap(null)} />
               <MatchupGrid vs={against} />
             </div>
           </div>

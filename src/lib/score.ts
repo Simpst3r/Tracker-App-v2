@@ -45,15 +45,20 @@ export function deriveResult(g: Game, scoring: Scoring): Result | "" {
     return us > them ? "W" : us < them ? "L" : "D";
   }
   if (scoring === "payload") {
-    const u = g.us, t = g.them;
-    if (u.caps === 0 && t.caps === 0 && u.meters === null && t.meters === null) return "";
-    if (u.caps >= 3 && t.caps >= 3) {
-      const tu = parseTime(u.time), tt = parseTime(t.time);
-      if (tu === null || tt === null) return "";
-      return tu > tt ? "W" : tu < tt ? "L" : "D";
+    if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null && g.them.meters === null) return "";
+    // Rounds are played in order; a round where both teams finish sends the map to overtime.
+    const rounds = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
+    for (let i = 0; i < rounds.length; i++) {
+      const { us: u, them: t } = rounds[i];
+      if (u.caps >= 3 && t.caps >= 3) {
+        if (i < rounds.length - 1) continue;
+        const tu = parseTime(u.time), tt = parseTime(t.time);
+        if (tu === null || tt === null) return "";
+        return tu > tt ? "W" : tu < tt ? "L" : "D";
+      }
+      const pu = progress(u), pt = progress(t);
+      return pu > pt ? "W" : pu < pt ? "L" : "D";
     }
-    const pu = progress(u), pt = progress(t);
-    return pu > pt ? "W" : pu < pt ? "L" : "D";
   }
   return "";
 }
@@ -67,12 +72,14 @@ const reach = (a: Attack) => {
 /** Short plain sentence under the payload inputs. */
 export function payloadSummary(g: Game): { text: string; res: Result | "" } {
   const res = deriveResult(g, "payload");
-  const u = g.us, t = g.them;
-  if (u.caps >= 3 && t.caps >= 3) return { text: `Both finished: ${u.time || "?"} vs ${t.time || "?"} left`, res };
-  if (t.caps >= 3) return { text: `They finished, we reached ${reach(u)}`, res };
-  if (u.caps >= 3) return { text: `We finished, they reached ${reach(t)}`, res };
-  if (res === "D") return { text: `Same distance: ${reach(u)}`, res };
-  return { text: `${res === "W" ? "Further" : res === "L" ? "Shorter" : "Us"}: ${reach(u)} vs ${reach(t)}`, res };
+  const n = g.ot?.length ?? 0;
+  const { us: u, them: t } = n ? g.ot[n - 1] : g;
+  const pre = n ? `OT${n > 1 ? ` ${n}` : ""} · ` : "";
+  if (u.caps >= 3 && t.caps >= 3) return { text: `${pre}Both finished: ${u.time || "?"} vs ${t.time || "?"} left`, res };
+  if (t.caps >= 3) return { text: `${pre}Them finished, Us reached ${reach(u)}`, res };
+  if (u.caps >= 3) return { text: `${pre}Us finished, Them reached ${reach(t)}`, res };
+  if (res === "D") return { text: `${pre}Same distance: ${reach(u)}`, res };
+  return { text: `${pre}${res === "L" ? "Them further" : "Us further"}: ${reach(u)} vs ${reach(t)}`, res };
 }
 
 /** Text for the log and review panel. */
@@ -86,7 +93,8 @@ export function scoreLine(g: Game, scoring: Scoring): string {
     return g.pushUs === null && g.pushThem === null && !g.pushUsFull && !g.pushThemFull ? "" : `${f(g.pushUsFull, g.pushUs)} vs ${f(g.pushThemFull, g.pushThem)}`;
   }
   if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null) return "";
-  return `${reach(g.us)} vs ${reach(g.them)}`;
+  const last = g.ot?.length ? g.ot[g.ot.length - 1] : null;
+  return last ? `OT${g.ot.length > 1 ? ` ${g.ot.length}` : ""}: ${reach(last.us)} vs ${reach(last.them)}` : `${reach(g.us)} vs ${reach(g.them)}`;
 }
 
 export const canDraw = (scoring: Scoring) => scoring === "payload" || scoring === "push";
@@ -100,6 +108,7 @@ export function scoreShort(g: Game, scoring: Scoring): string {
     return `${f(g.pushUsFull, g.pushUs)} vs ${f(g.pushThemFull, g.pushThem)}`;
   }
   if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null) return "";
+  const last = g.ot?.length ? g.ot[g.ot.length - 1] : { us: g.us, them: g.them };
   const r = (a: Attack) => (a.caps >= 3 ? `Full${a.time ? ` ${a.time}` : ""}` : a.caps === 0 ? (a.meters ? `A −${a.meters}m` : "0") : `${"ABC"[a.caps - 1]}${a.meters ? ` +${a.meters}m` : ""}`);
-  return `${r(g.us)} vs ${r(g.them)}`;
+  return `${g.ot?.length ? "OT " : ""}${r(last.us)} vs ${r(last.them)}`;
 }

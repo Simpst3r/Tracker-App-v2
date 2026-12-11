@@ -30,6 +30,10 @@ function rowsOf(sheet: Sheet | undefined): Record<string, Cell>[] {
     .map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? null])));
 }
 
+/** Several values in one cell, one per line (readable in Excel). */
+const joinList = (a: string[]) => a.map((x) => x.trim()).filter(Boolean).join("\n");
+const splitList = (s: string) => s.split(/[\n;,]+/).map((x) => x.trim()).filter(Boolean);
+
 export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbook {
   const seriesById = new Map(d.series.map((s) => [s.id, s]));
   const wb: Workbook = {};
@@ -41,13 +45,13 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
   );
   wb.Maps = table(
     ["ID", "Series ID", "Order", "Date", "Opponent", "Map", "Mode", "Result", "Points",
-      "Us caps", "Us meters", "Us time", "Them caps", "Them meters", "Them time",
-      "Push us", "Push us full", "Push them", "Push them full", "Our ban", "Their ban", "Replay"],
+      "Us caps", "Us meters", "Us time", "Them caps", "Them meters", "Them time", "Overtime",
+      "Push us", "Push us full", "Push them", "Push them full", "Us ban", "Them ban", "Replay"],
     d.games.map((g) => {
       const s = seriesById.get(g.seriesId);
       return [g.id, g.seriesId, g.order, s?.date ?? "", s?.opponent ?? "", g.map, modeOf(g.map), g.result,
         g.points.filter((p) => p.point || p.result).map((p) => `${p.point}:${p.result}`).join(" | "),
-        g.us.caps, g.us.meters, g.us.time, g.them.caps, g.them.meters, g.them.time,
+        g.us.caps, g.us.meters, g.us.time, g.them.caps, g.them.meters, g.them.time, otText(g.ot),
         g.pushUs, yes(g.pushUsFull), g.pushThem, yes(g.pushThemFull), g.ourBan, g.theirBan, g.replay];
     }),
   );
@@ -70,12 +74,12 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
     d.reviews.flatMap((r) => r.notes.map((n) => [n.id, r.id, n.by, n.date, n.text])),
   );
   wb.Partners = table(
-    ["ID", "Name", "Rating", "Skill", "Discord", "Note"],
-    d.partners.map((p) => [p.id, p.name, p.rating, p.skill, p.discord, p.note]),
+    ["ID", "Name", "Rating", "Skill", "Discord", "Battletags", "Note"],
+    d.partners.map((p) => [p.id, p.name, p.rating, p.skill, joinList(p.discords), joinList(p.tags), p.note]),
   );
   wb["Partner players"] = table(
-    ["Partner ID", "Battletag", "Role"],
-    d.partners.flatMap((p) => p.players.map((pl) => [p.id, pl.tag, pl.role])),
+    ["Partner ID", "Name", "Role"],
+    d.partners.flatMap((p) => p.players.map((pl) => [p.id, pl.name, pl.role])),
   );
   wb.Comps = table(
     ["ID", "Name", "Hero 1", "Hero 2", "Hero 3", "Hero 4", "Hero 5"],
@@ -85,6 +89,18 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
 }
 
 const role = (c: Cell): Role => (["T", "D", "S"].includes(str(c)) ? (str(c) as Role) : "D");
+/** Overtime rounds in one cell: "Us 3/-/0:40, Them 2/35/- | ..." (caps/meters/time left). */
+const atk = (a: Attack) => `${a.caps}/${a.meters ?? "-"}/${a.time || "-"}`;
+const otText = (ot: Game["ot"]) => ot.map((r) => `Us ${atk(r.us)}, Them ${atk(r.them)}`).join(" | ");
+function otParse(s: string): Game["ot"] {
+  const one = (t: string): Attack => {
+    const [c, m, tm] = t.split("/");
+    return { caps: Math.max(0, Math.min(3, Number(c) || 0)), meters: m && m !== "-" && Number.isFinite(Number(m)) ? Number(m) : null, time: tm && tm !== "-" ? tm : "" };
+  };
+  return s.split("|").map((x) => x.match(/Us\s+([^,]+),\s*Them\s+(\S+)/)).filter((m): m is RegExpMatchArray => !!m)
+    .map((m) => ({ us: one(m[1].trim()), them: one(m[2].trim()) }));
+}
+
 const attack = (caps: Cell, meters: Cell, time: Cell): Attack => ({
   caps: Math.max(0, Math.min(3, num(caps) ?? 0)), meters: num(meters), time: str(time),
 });
@@ -114,9 +130,10 @@ export function fromWorkbook(wb: Workbook): TeamData {
       points,
       us: attack(r["Us caps"], r["Us meters"], r["Us time"]),
       them: attack(r["Them caps"], r["Them meters"], r["Them time"]),
+      ot: otParse(str(r.Overtime)),
       pushUs: num(r["Push us"]), pushThem: num(r["Push them"]),
       pushUsFull: isYes(r["Push us full"]), pushThemFull: isYes(r["Push them full"]),
-      ourBan: str(r["Our ban"]), theirBan: str(r["Their ban"]),
+      ourBan: str(r["Us ban"] ?? r["Our ban"]), theirBan: str(r["Them ban"] ?? r["Their ban"]),
       ours: emptySlots(), theirs: emptySlots(), replay: str(r.Replay),
     };
   });
@@ -143,17 +160,23 @@ export function fromWorkbook(wb: Workbook): TeamData {
     };
   });
   const partnerPlayers = new Map<string, Partner["players"]>();
+  const oldTags = new Map<string, string[]>(); // files before v0.3 kept battletags as the roster
   for (const r of rowsOf(wb["Partner players"])) {
     const id = str(r["Partner ID"]);
     if (!partnerPlayers.has(id)) partnerPlayers.set(id, []);
     const rl = str(r.Role);
-    partnerPlayers.get(id)!.push({ tag: str(r.Battletag), role: rl === "T" || rl === "D" || rl === "S" ? rl : "" });
+    const tag = str(r.Battletag);
+    if (tag) { if (!oldTags.has(id)) oldTags.set(id, []); oldTags.get(id)!.push(tag); }
+    const name = str(r.Name) || tag.split("#")[0];
+    if (name) partnerPlayers.get(id)!.push({ name, role: rl === "T" || rl === "D" || rl === "S" ? rl : "" });
   }
   const partners: Partner[] = rowsOf(wb.Partners).map((r) => {
     const rt = str(r.Rating);
+    const id = str(r.ID);
     return {
-      id: str(r.ID), name: str(r.Name), rating: rt === "Good" || rt === "Okay" || rt === "Bad" ? rt : "",
-      skill: str(r.Skill), discord: str(r.Discord), note: str(r.Note), players: partnerPlayers.get(str(r.ID)) ?? [],
+      id, name: str(r.Name), rating: rt === "Good" || rt === "Okay" || rt === "Bad" ? rt : "",
+      skill: str(r.Skill), discords: splitList(str(r.Discord)), tags: r.Battletags !== undefined ? splitList(str(r.Battletags)) : oldTags.get(id) ?? [],
+      note: str(r.Note), players: partnerPlayers.get(id) ?? [],
     };
   });
   const comps: Comp[] = rowsOf(wb.Comps).map((r) => ({

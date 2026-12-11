@@ -18,8 +18,8 @@ export function BansPage() {
       <PageHead title="Bans" />
       <FilterBar />
       <div className="grid min-h-0 flex-1 grid-cols-2 items-start gap-4">
-        <BanTable title="Our bans" sub="Best win % first" rows={ours} />
-        <BanTable title="Their bans" sub="Worst win % first" rows={theirs} />
+        <BanTable title="Us bans" sub="Best win % first" rows={ours} />
+        <BanTable title="Them bans" sub="Worst win % first" rows={theirs} />
       </div>
     </>
   );

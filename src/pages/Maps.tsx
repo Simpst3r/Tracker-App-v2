@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
+import { Card, cx, Empty, PageHead, Pct, RecText, Select, SampleBars, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags,
   type Flag, type Rec, type View,
@@ -56,11 +56,11 @@ export function MapsPage() {
                   <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
                     <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
                       <ModeIcon mode={c.mode.name} size={22} />
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate font-semibold">{c.mode.name}</span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
+                      <span className="flex shrink-0 flex-col items-end leading-tight">
+                        <Pct rec={c.rec} className="text-[15px]" />
                         <RecText rec={c.rec} className="text-[11px]" />
-                      </div>
-                      <Pct rec={c.rec} className="text-[15px]" />
+                      </span>
                     </div>
                     {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={boardNarrow ? shortMap(t.name, cfg.maps.find((m) => m.name === t.name)) : t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                   </div>
@@ -91,7 +91,7 @@ function Tile({ name, label, rec, flags, active, onClick }: { name: string; labe
       <span className="truncate text-[11px] font-medium text-bad">
         {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
       </span>
-      <span className="text-right text-[11px] text-sub">{rec.n ? fmtRec(rec) : "Not played"}</span>
+      <span className="flex items-center justify-end gap-1.5 text-[11px] text-sub"><SampleBars n={rec.n} />{rec.n ? fmtRec(rec) : "Not played"}</span>
     </button>
   );
 }
@@ -270,7 +270,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
             </div>
           ) : <span className="text-[12px] text-faint">No lineups entered</span>}
         </Section>
-        <Section title="Our comps here">
+        <Section title="Us comps here">
           {comps.length ? comps.map((c) => (
             <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
               <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
@@ -279,13 +279,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
             </div>
           )) : <span className="text-[12px] text-faint">No full lineups</span>}
         </Section>
-        <Section title="Bans" sub="times · our win %">
+        <Section title="Bans" sub="times · win %">
           <div className="grid grid-cols-2 gap-3">
             <div className="flex min-w-0 flex-col gap-1"><span className="text-[11px] text-sub">Us</span><Strip items={ourBans} compact /></div>
             <div className="flex min-w-0 flex-col gap-1"><span className="text-[11px] text-sub">Them</span><Strip items={theirBans} compact /></div>
           </div>
         </Section>
-        <Section title="Enemy heroes here" sub="maps · our win %">
+        <Section title="Them heroes here" sub="maps · win %">
           <Strip items={enemies} />
         </Section>
       </div>

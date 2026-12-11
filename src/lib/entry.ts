@@ -23,7 +23,7 @@ export function defaultOurs(d: TeamData, prev?: Game): Slot[] {
 export function blankGame(seriesId: string, order: number, ours: Slot[]): Game {
   return {
     id: uid(), seriesId, order, map: "", result: "", points: [],
-    us: { caps: 0, meters: null, time: "" }, them: { caps: 0, meters: null, time: "" },
+    us: { caps: 0, meters: null, time: "" }, them: { caps: 0, meters: null, time: "" }, ot: [],
     pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
     ourBan: "", theirBan: "", ours, theirs: emptySlots(), replay: "",
   };

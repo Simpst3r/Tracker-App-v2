@@ -73,6 +73,16 @@ describe("sample data", () => {
     }
   });
 
+  it("plays overtime only after both teams finish, and OT decides the map", () => {
+    const ot = data.games.filter((g) => g.ot.length);
+    expect(ot.length).toBeGreaterThan(0);
+    for (const g of ot) {
+      expect(g.us.caps).toBe(3);
+      expect(g.them.caps).toBe(3);
+      expect(deriveResult(g, "payload")).toBe(g.result);
+    }
+  });
+
   it("survives a spreadsheet round trip", () => {
     const modeOf = (m: string) => cfg.maps.find((x) => x.name === m)?.mode ?? "";
     const back = fromWorkbook(JSON.parse(JSON.stringify(toWorkbook(data, modeOf))));
@@ -83,5 +93,17 @@ describe("sample data", () => {
     expect(back.partners).toEqual(data.partners);
     expect(back.comps).toEqual(data.comps);
     expect(back.teamName).toBe(data.teamName);
+  });
+  it("starts every series on Control, the loser picks, and no mode repeats in the first 5 maps", () => {
+    const modeOf = (map: string) => cfg.maps.find((m) => m.name === map)!.mode;
+    for (const s of data.series) {
+      const gs = data.games.filter((g) => g.seriesId === s.id).sort((a, b) => a.order - b.order);
+      expect(modeOf(gs[0].map)).toBe("Control");
+      const first5 = gs.slice(0, 5).map((g) => modeOf(g.map));
+      expect(new Set(first5).size).toBe(first5.length);
+      expect(new Set(gs.map((g) => g.map)).size).toBe(gs.length);
+      // map 6 may repeat a mode, but never the one just played
+      if (gs.length > 5) expect(modeOf(gs[5].map)).not.toBe(modeOf(gs[4].map));
+    }
   });
 });

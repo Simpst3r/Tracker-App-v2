@@ -142,8 +142,8 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
         </div>
         <AgainstHead title="Against" map={onMap} onClear={() => setMap(null)} />
         <div className="-mt-3 grid grid-cols-2 gap-4">
-          <Groups title="Against enemy lineups" rows={lineups} />
-          <Groups title="Against enemy trios · 2+ maps" rows={trios} />
+          <Groups title="Vs Them lineups" rows={lineups} />
+          <Groups title="Vs Them trios · 2+ maps" rows={trios} />
         </div>
       </div>
     </>

@@ -4,7 +4,7 @@ import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View 
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Empty, Pct, RecText, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, Pct, RecText, SampleBars, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
@@ -20,11 +20,11 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
           <div key={m.name} className="flex min-w-0 flex-col gap-2">
             <div className="flex h-[40px] items-center gap-2 border-b border-line pb-2">
               <ModeIcon mode={m.name} size={22} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">{m.name}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
+              <span className="flex shrink-0 flex-col items-end leading-tight">
+                <Pct rec={rec} />
                 <RecText rec={rec} className="text-[11px]" />
-              </div>
-              <Pct rec={rec} />
+              </span>
             </div>
             {tiles.map((t) => {
               const tn = tone(t.rec);
@@ -42,7 +42,7 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
                   <span className={cx("truncate font-medium", tn === "faint" && "text-sub")}>{t.map}</span>
                   <span className={cx("text-right font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
                   <span />
-                  <span className="text-right text-[11px] text-sub">{fmtRec(t.rec)}</span>
+                  <span className="flex items-center justify-end gap-1.5 text-[11px] text-sub"><SampleBars n={t.rec.n} />{fmtRec(t.rec)}</span>
                 </Tag>
               );
             })}
@@ -62,7 +62,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
   const tone = useTone();
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const list: Item[] = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
-  if (!list.length) return <Empty>No enemy heroes entered</Empty>;
+  if (!list.length) return <Empty>No Them heroes entered</Empty>;
   const groups: { role: Role | ""; items: Item[] }[] = (["T", "D", "S"] as Role[]).map((role) => ({ role, items: list.filter((e) => roleOf.get(e.hero) === role) }));
   const other = list.filter((e) => !roleOf.has(e.hero));
   if (other.length) groups.push({ role: "", items: other });

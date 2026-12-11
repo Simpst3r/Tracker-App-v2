@@ -112,6 +112,8 @@ export interface Game {
   points: PointRound[];
   us: Attack;
   them: Attack;
+  /** Hybrid/Escort overtime rounds, played when both teams finished the round before. */
+  ot: { us: Attack; them: Attack }[];
   pushUs: number | null;
   pushThem: number | null;
   pushUsFull: boolean;
@@ -142,7 +144,7 @@ export interface Review {
 }
 
 export interface PartnerPlayer {
-  tag: string;
+  name: string;
   role: Role | "";
 }
 
@@ -151,9 +153,10 @@ export interface Partner {
   name: string;
   rating: "Good" | "Okay" | "Bad" | "";
   skill: string;
-  discord: string;
+  discords: string[];
+  tags: string[]; // battletags
   note: string;
-  players: PartnerPlayer[];
+  players: PartnerPlayer[]; // roster
 }
 
 export interface Comp {
