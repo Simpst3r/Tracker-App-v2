@@ -4,7 +4,7 @@ import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View 
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Empty, Pct, RecText, SampleBars, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, Pct, RecText, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
@@ -80,8 +80,8 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
             {g.items.map((e) => (
               <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
                 <Portrait hero={e.hero} size={32} />
-                <span className={cx("inline-flex items-center gap-1 text-[12px] font-semibold", toneText[tone(e.rec)])}><SampleBars n={e.rec.n} />{pct(e.rec)}%</span>
-                <RecText rec={e.rec} bars={false} className="text-[10px]" />
+                <span className={cx("text-[12px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
+                <RecText rec={e.rec} className="text-[10px]" />
               </div>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTeam } from "../lib/store";
-import { cx, Input, SampleBars, SAMPLE_STEPS, Select } from "./ui";
+import { cx, dataTone, Input, SAMPLE_STEPS, Select } from "./ui";
 
 export function FilterBar({ showWorth = false, showType = true }: { showWorth?: boolean; showType?: boolean }) {
   const { cfg, data, filter: f, setFilter } = useTeam();
@@ -62,9 +62,7 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
           </span>
         )}
         <span className="flex items-center gap-2 text-sub" title="How much data a tile is based on">
-          {[L.minGames, ...SAMPLE_STEPS].map((n) => (
-            <span key={n} className="flex items-center gap-1"><SampleBars n={n} />{n}+</span>
-          ))}
+          {SAMPLE_STEPS.map((n) => <span key={n} className={dataTone(n)}>{n}+</span>)}
           <span className="text-faint">played</span>
         </span>
         <span className="text-faint">Faded = under {L.minGames}</span>

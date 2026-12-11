@@ -146,14 +146,13 @@ export function Pct({ rec, className }: { rec: Rec; className?: string }) {
   return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
 }
 
-/** "16–8 (24)" with the data-amount bars in front, so every record shows how much it rests on. */
-export function RecText({ rec, className, bars = true }: { rec: Rec; className?: string; bars?: boolean }) {
-  return (
-    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-sub", className)}>
-      {bars && <SampleBars n={rec.n} />}
-      <span className="truncate">{fmtRec(rec)}</span>
-    </span>
-  );
+/** Text color for how much data a number rests on: plain gray, then violet at 8+, deep violet at 15+. */
+export const SAMPLE_STEPS = [8, 15];
+export const dataTone = (n: number) => (n >= SAMPLE_STEPS[1] ? "text-data-hi" : n >= SAMPLE_STEPS[0] ? "text-data-mid" : "text-sub");
+
+/** "16–8 (24)", colored by how many games it rests on. Color only, so nothing moves. */
+export function RecText({ rec, className }: { rec: Rec; className?: string }) {
+  return <span className={cx("whitespace-nowrap", dataTone(rec.n), className)}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {
@@ -308,16 +307,3 @@ export function InputCopy({ value, onChange, placeholder, className, inputClassN
 }
 
 /** Sample size at a glance: 1–3 bars (3+ played, 8+, 15+). Under the faded limit shows none. */
-export const SAMPLE_STEPS = [8, 15];
-export function SampleBars({ n, className }: { n: number; className?: string }) {
-  const { cfg } = useStore();
-  if (n < cfg.legend.minGames) return null;
-  const lvl = 1 + SAMPLE_STEPS.filter((s) => n >= s).length;
-  return (
-    <span title={`${n} played`} className={cx("inline-flex h-[10px] shrink-0 items-end gap-[2px]", className)} aria-label={`${n} played`}>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={cx("w-[3px] rounded-[1px]", i < lvl ? "bg-sub" : "bg-line")} style={{ height: 4 + i * 3 }} />
-      ))}
-    </span>
-  );
-}
