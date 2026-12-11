@@ -119,7 +119,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
         </div>
         <StringList label="Discord" values={p.discords} placeholder="Contact" mono={false}
           set={(fn) => edit((x) => fn(x.discords))} />
-        <StringList label="Battletags" values={p.tags} placeholder="Name#1234" mono copyAll
+        <StringList label="Battletag" values={p.tags} placeholder="Name#1234" mono copyAll
           set={(fn) => edit((x) => fn(x.tags))} />
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
@@ -180,7 +180,7 @@ function StringList({ label, values, placeholder, mono, copyAll, set }: {
       <div className="flex h-7 items-center justify-between">
         <Label>{label}</Label>
         <span className="flex items-center gap-1">
-          {copyAll && <CopyButton text={values.map((x) => x.trim()).filter(Boolean).join("\n")} label="Copy all" title={`Copy every ${label.toLowerCase()}, one per line`} />}
+          {copyAll && values.filter((x) => x.trim()).length > 1 && <CopyButton text={values.map((x) => x.trim()).filter(Boolean).join("\n")} label="Copy all" title={`Copy every ${label.toLowerCase()}, one per line`} />}
           <Button size="sm" variant="ghost" onClick={() => set((l) => { ensure(l); l.push(""); })}><Plus size={13} />Add more</Button>
         </span>
       </div>

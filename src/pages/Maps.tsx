@@ -6,7 +6,7 @@ import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Card, cx, Empty, PageHead, Pct, RecText, Select, SampleBars, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
 import {
-  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags,
+  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, type TrendPoint,
   type Flag, type Rec, type View,
 } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -108,7 +108,7 @@ function Trend({ all }: { all: View[] }) {
     <Card>
       <div className="flex h-[44px] items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-5">
-          <h2 className="m-0 text-[14px] font-semibold">Win % by week</h2>
+          <h2 className="m-0 text-[14px] font-semibold" title="Each point is the win % of every map up to that week, so the last point matches the win % below">Win % over time</h2>
           <span className="flex items-center gap-4 text-[12px] text-sub">
             <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--match)]" />Matches</span>
             <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--scrim)]" />Scrims</span>
@@ -138,8 +138,9 @@ function Trend({ all }: { all: View[] }) {
                 contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12, color: "var(--fg)" }}
                 labelFormatter={(w) => `Week of ${fmtDate(String(w))}`}
                 formatter={(v, name, item) => {
-                  const p = item.payload as { ns: number; nm: number };
-                  return [`${v}% (${name === "Matches" ? p.nm : p.ns} maps)`, name];
+                  const p = item.payload as TrendPoint;
+                  const [tot, wk] = name === "Matches" ? [p.tm, p.wm] : [p.ts, p.ws];
+                  return [`${v}% ${fmtRec(tot)} · this week ${fmtRec(wk)}`, name];
                 }}
               />
               {patches.map((p) => (

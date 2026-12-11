@@ -262,13 +262,13 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
   shuffle(series).slice(0, 2).forEach((s) => (s.favorite = true));
 
   const partners: Partner[] = PARTNERS.map(([name, rating, skill]) => ({
-    id: uid(), name, rating, skill, discords: [`${name.toLowerCase().replace(/\s+/g, "")}_mgr`, ...(chance(0.4) ? [`${name.toLowerCase().replace(/\s+/g, "")}_coach`] : [])],
+    id: uid(), name, rating, skill, discords: [`${name.toLowerCase().replace(/\s+/g, "")}_mgr`],
     note: rating === "Bad" ? "Often late, leaves early." : rating === "Good" ? "Reliable, good comms." : "",
     ...(() => {
       const names = shuffle(TAG_NAMES).slice(0, 5);
       return {
         players: SLOT_ROLES.map((role, i) => ({ name: names[i], role })),
-        tags: names.map((n) => `${n}#${int(1000, 99999)}`),
+        tags: [`${names[0]}#${int(1000, 99999)}`],
       };
     })(),
   }));

@@ -228,7 +228,9 @@ export function weekStart(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export interface TrendPoint { week: string; scrim: number | null; match: number | null; ns: number; nm: number }
+/** One point per week. scrim/match = running win % up to and including that week, so the last point
+ * equals the win % shown for the same filter. ws/wm = that week's own record, for the tooltip. */
+export interface TrendPoint { week: string; scrim: number | null; match: number | null; ws: Rec; wm: Rec; ts: Rec; tm: Rec }
 
 export function weeklyTrend(vs: View[]): TrendPoint[] {
   if (!vs.length) return [];
@@ -240,9 +242,16 @@ export function weeklyTrend(vs: View[]): TrendPoint[] {
     const b = weeks.get(weekStart(v.date));
     if (b) add(v.s.type === "Match" ? b.m : b.s, v.g.result);
   }
-  return [...weeks.entries()].map(([week, b]) => ({
-    week, scrim: b.s.n ? pct(b.s) : null, match: b.m.n ? pct(b.m) : null, ns: b.s.n, nm: b.m.n,
-  }));
+  const ts = emptyRec(), tm = emptyRec();
+  const sum = (t: Rec, x: Rec) => { t.w += x.w; t.l += x.l; t.d += x.d; t.n += x.n; };
+  return [...weeks.entries()].map(([week, b]) => {
+    sum(ts, b.s); sum(tm, b.m);
+    return {
+      week, ws: b.s, wm: b.m, ts: { ...ts }, tm: { ...tm },
+      // A line only draws on weeks that type was played, so each dot is a real data week.
+      scrim: b.s.n ? pct(ts) : null, match: b.m.n ? pct(tm) : null,
+    };
+  });
 }
 
 /* ---------- color legend ---------- */
