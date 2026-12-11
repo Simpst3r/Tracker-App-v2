@@ -40,7 +40,6 @@ export function SeriesView({ seriesId, onEdit, onClose }: { seriesId: string; on
 }
 
 function MapCard({ g, i }: { g: Game; i: number }) {
-  const tint = localStorage.getItem("tt-tint") === "1";
   const def = useMapDef(g.map);
   const scoring = useScoring(g.map);
   const score = scoreLine(g, scoring);
@@ -60,7 +59,7 @@ function MapCard({ g, i }: { g: Game; i: number }) {
       </MapBanner>
       <div className="flex flex-col gap-3 p-3">
         <ScoreDetail g={g} scoring={scoring} />
-        <LineupDetail g={g} tint={tint} />
+        <LineupDetail g={g} />
         <ReviewFlag g={g} />
       </div>
     </div>

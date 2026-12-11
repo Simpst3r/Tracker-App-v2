@@ -76,7 +76,7 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
 /** Both lineups as two rows (Us, then Them), one column per slot, swaps shown with ›. */
 /** Both lineups plus bans. Us on top, Them below; each row ends with that side's ban.
  * Role icons sit centered over each slot's first portrait. `tint` colors each side's whole row. */
-export function LineupDetail({ g, tint = false }: { g: Game; tint?: boolean }) {
+export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
   const { data } = useTeam();
   const roleOf = new Map(data.players.map((p) => [p.name, p.role]));
   const cols = "grid grid-cols-[34px_repeat(5,minmax(0,1fr))_30px] items-center gap-x-2 px-2";
