@@ -96,7 +96,20 @@ fn save_config(app: tauri::AppHandle, json: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         // Remembers window size, position and maximized state between runs.
+        // The window starts hidden; the plugin restores it and shows it, so it
+        // never flashes at the default size first.
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .setup(|app| {
+            if let Some(w) = app.get_webview_window("main") {
+                // First run (no saved state yet): open maximized.
+                if !w.is_visible().unwrap_or(false) {
+                    let _ = w.maximize();
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             data_dir,
             list_profiles,

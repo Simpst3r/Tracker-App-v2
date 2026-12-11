@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel } from "../components/ui";
+import { Button, Card, CopyButton, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useWidth } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -34,6 +34,8 @@ export function PartnersPage() {
   const rank = { Good: 0, Okay: 1, Bad: 2, "": 3 } as const;
   const rows = [...data.partners].sort((a, b) => rank[a.rating] - rank[b.rating] || a.name.localeCompare(b.name));
   const cur = data.partners.find((p) => p.id === sel);
+  const [listRef, listW] = useWidth<HTMLDivElement>();
+  const wide = listW > 900;
 
   const addTeam = () => {
     const id = uid();
@@ -46,10 +48,10 @@ export function PartnersPage() {
       <PageHead title="Scrim partners" right={<Button variant="primary" onClick={addTeam}><Plus size={14} />Add team</Button>} />
       <div className="flex min-h-0 flex-1">
         <Card className="flex max-h-full min-h-0 flex-1 flex-col self-start overflow-hidden">
-          <div className="scroll-y min-h-0">
+          <div ref={listRef} className="scroll-y min-h-0">
             <table className="t">
-              <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: cur ? 0 : "28%" }} /></colgroup>
-              <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{cur ? "" : "Note"}</th></tr></thead>
+              <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: wide ? "28%" : 0 }} /></colgroup>
+              <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{wide ? "Note" : ""}</th></tr></thead>
               <tbody>
                 {rows.map((p) => {
                   const st = stats.get(p.name.toLowerCase());
@@ -66,7 +68,7 @@ export function PartnersPage() {
                       <td className="n">{st?.scrims ?? 0}</td>
                       <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><span className="text-sub">{fmtRec(st.maps)}</span><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{st?.last ? fmtDate(st.last, false) : "–"}</td>
-                      <td className="text-sub">{cur ? "" : p.note}</td>
+                      <td className="text-sub">{wide ? p.note : ""}</td>
                     </tr>
                   );
                 })}

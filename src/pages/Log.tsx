@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { MapPill } from "../components/art";
 import { fmtDate, monthName } from "../components/pickers";
-import { Button, Card, cx, Kbd, PageHead, ResultChip, SidePanel, TagChip } from "../components/ui";
+import { Button, Card, cx, Kbd, PageHead, ResultChip, SidePanel, TagChip, useWidth } from "../components/ui";
 import { addSeries, gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -42,7 +42,9 @@ export function LogPage() {
     return () => window.removeEventListener("keydown", h);
   });
 
-  const compact = !!sel;
+  const [listRef, listW] = useWidth<HTMLDivElement>();
+  // Switch layout by the room the list really has, so columns never get cut mid-animation.
+  const compact = listW > 0 && listW < 1060;
   const toggle = (id: string) => setSel((cur) => (cur === id ? null : id));
   const nMaps = data.games.filter((g) => g.map).length;
 
@@ -59,7 +61,7 @@ export function LogPage() {
       />
       <div className="flex min-h-0 flex-1">
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="scroll-y min-h-0 flex-1">
+          <div ref={listRef} className="scroll-y min-h-0 flex-1">
             <table className="t">
               {compact ? (
                 <colgroup>

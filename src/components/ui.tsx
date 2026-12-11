@@ -242,3 +242,18 @@ export function CopyButton({ text, label, size = "icon", title = "Copy" }: { tex
     </Button>
   );
 }
+
+/** Live width of an element, so layouts can switch by the room they really have (also mid-animation). */
+export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    setW(el.getBoundingClientRect().width);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
