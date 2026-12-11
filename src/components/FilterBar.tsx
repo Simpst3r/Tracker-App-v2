@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTeam } from "../lib/store";
-import { cx, dataTone, Input, SAMPLE_STEPS, Select } from "./ui";
+import { cx, DATA_HI, DATA_LO, dataColor, Input, Select } from "./ui";
 
 export function FilterBar({ showWorth = false, showType = true }: { showWorth?: boolean; showType?: boolean }) {
   const { cfg, data, filter: f, setFilter } = useTeam();
@@ -62,7 +62,9 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
           </span>
         )}
         <span className="flex items-center gap-2 text-sub" title="How much data a tile is based on">
-          {SAMPLE_STEPS.map((n) => <span key={n} className={dataTone(n)}>{n}+</span>)}
+          <span style={dataColor(DATA_LO)}>{DATA_LO}</span>
+          <span className="h-[6px] w-12 rounded-full" style={{ background: "linear-gradient(to right, var(--data-lo), var(--data-hi))", boxShadow: "inset 0 0 0 1px var(--line)" }} />
+          <span style={dataColor(DATA_HI)}>{DATA_HI}+</span>
           <span className="text-faint">played</span>
         </span>
         <span className="text-faint">Faded = under {L.minGames}</span>

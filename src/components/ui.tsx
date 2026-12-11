@@ -146,13 +146,17 @@ export function Pct({ rec, className }: { rec: Rec; className?: string }) {
   return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
 }
 
-/** Text color for how much data a number rests on: plain gray, then violet at 8+, deep violet at 15+. */
-export const SAMPLE_STEPS = [8, 15];
-export const dataTone = (n: number) => (n >= SAMPLE_STEPS[1] ? "text-data-hi" : n >= SAMPLE_STEPS[0] ? "text-data-mid" : "text-sub");
+/** How much data a number rests on, as a smooth color: from DATA_LO played up to DATA_HI+.
+ * Dark theme runs deep purple to white; light theme runs light violet to deep purple. */
+export const DATA_LO = 3, DATA_HI = 20;
+export function dataColor(n: number): React.CSSProperties {
+  const t = Math.min(1, Math.max(0, (n - DATA_LO) / (DATA_HI - DATA_LO)));
+  return { color: `color-mix(in oklab, var(--data-hi) ${Math.round(t * 100)}%, var(--data-lo))` };
+}
 
 /** "16–8 (24)", colored by how many games it rests on. Color only, so nothing moves. */
 export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  return <span className={cx("whitespace-nowrap", dataTone(rec.n), className)}>{fmtRec(rec)}</span>;
+  return <span className={cx("whitespace-nowrap", className)} style={dataColor(rec.n)}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {

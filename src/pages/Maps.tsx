@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, dataTone, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
+import { Card, cx, Empty, PageHead, Pct, RecText, Select, dataColor, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
   type Flag, type Rec, type View,
@@ -202,7 +202,7 @@ export function Strip({ items, compact }: { items: { hero: string; rec: Rec }[];
       {items.map((e) => (
         <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5", compact ? "w-[34px]" : "w-[52px]")}>
           <Portrait hero={e.hero} size={compact ? 30 : 36} />
-          <span className={cx("text-[11px]", dataTone(e.rec.n))}>{e.rec.n}×</span>
+          <span className="text-[11px]" style={dataColor(e.rec.n)}>{e.rec.n}×</span>
           <span className={cx("text-[11px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
         </div>
       ))}
