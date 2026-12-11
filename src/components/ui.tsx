@@ -154,6 +154,8 @@ export const TINT = { us: "border-us-line bg-us-bg", them: "border-them-line bg-
  * on their text. Wrap a list in <TopGroup recs={...}> and every RecText inside checks itself. */
 const TopCtx = createContext<number>(Infinity);
 export const TOP_N = 2;
+/** Every series opens on this mode, so its header never gets the most-played highlight. */
+export const ALWAYS_PLAYED = "Control";
 /** Games-played cutoff for the top N of a list (ties at the cutoff are all highlighted). */
 export function topCut(ns: number[], n = TOP_N): number {
   const sorted = ns.filter((x) => x > 0).sort((a, b) => b - a);
@@ -168,11 +170,11 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
-export const TOP_TEXT = "bg-[linear-gradient(90deg,var(--top-a),var(--top-b))] bg-clip-text text-transparent font-semibold";
+export const TOP_TEXT = "bg-[linear-gradient(90deg,var(--top-a),var(--top-a)_55%,var(--top-b))] bg-clip-text text-transparent font-semibold";
 
 /** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
-export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  const isTop = useIsTop()(rec.n);
+export function RecText({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
+  const isTop = useIsTop()(rec.n) && !noTop;
   return <span className={cx("whitespace-nowrap", isTop ? TOP_TEXT : "text-sub", className)} title={isTop ? "Most played in this list" : undefined}>{fmtRec(rec)}</span>;
 }
 

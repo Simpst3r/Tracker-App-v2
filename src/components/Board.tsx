@@ -4,14 +4,14 @@ import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View 
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Empty, Pct, RecText, TopGroup, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
   const { cfg } = useTeam();
   const tone = useTone();
   return (
-    <TopGroup recs={cfg.modes.map((m) => record(vs.filter((v) => v.mode === m.name)))}>
+    <TopGroup recs={cfg.modes.filter((m) => m.name !== ALWAYS_PLAYED).map((m) => record(vs.filter((v) => v.mode === m.name)))}>
     <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cfg.modes.length}, minmax(0, 1fr))` }}>
       {cfg.modes.map((m) => {
         const list = vs.filter((v) => v.mode === m.name);
@@ -25,7 +25,7 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
                 <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
                 <Pct rec={rec} className="shrink-0" />
               </div>
-              <div className="flex justify-end"><RecText rec={rec} className="text-[11px]" /></div>
+              <div className="flex justify-end"><RecText rec={rec} noTop={m.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
             </div>
             <TopGroup recs={tiles.map((t) => t.rec)}>
             {tiles.map((t) => {

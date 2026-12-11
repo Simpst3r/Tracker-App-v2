@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, toneText, toneTile, useTone } from "../components/ui";
+import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, ALWAYS_PLAYED, toneText, toneTile, useTone } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
   type Flag, type Rec, type View,
@@ -49,7 +49,8 @@ export function MapsPage() {
                 <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>
                 <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>
               </div>
-              <TopGroup recs={columns.map((c) => c.rec)}>
+              {/* Mode headers: Control is always played (every series opens on it), so it never gets the highlight. */}
+              <TopGroup recs={columns.filter((c) => c.mode.name !== ALWAYS_PLAYED).map((c) => c.rec)}>
               <div className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
                 {columns.map((c) => (
                   <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
@@ -60,7 +61,7 @@ export function MapsPage() {
                         <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
                         <Pct rec={c.rec} className="shrink-0 text-[15px]" />
                       </div>
-                      <div className="flex justify-end"><RecText rec={c.rec} className="text-[11px]" /></div>
+                      <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
                     </div>
                     <TopGroup recs={c.tiles.map((t) => t.rec)}>
                       {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
