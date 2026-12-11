@@ -63,33 +63,43 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
   );
 }
 
-/** Both lineups by slot, with swaps (up to 3 heroes per slot). */
+/** Both lineups as two rows (Us, then Them), one column per slot, swaps shown with ›. */
 export function LineupDetail({ g }: { g: Game }) {
   const { data } = useTeam();
   const roleOf = new Map(data.players.map((p) => [p.name, p.role]));
-  const col = (label: string, side: "ours" | "theirs") => (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-[11px] text-sub">{label}</span>
-      {g[side].map((s, i) => (
-        <div key={i} className="flex h-[28px] items-center gap-1.5">
-          <RoleIcon role={side === "ours" ? roleOf.get(s.player) ?? SLOT_ROLES[i] : SLOT_ROLES[i]} size={14} />
-          {side === "ours" && <span className="w-[58px] shrink-0 truncate text-[12px]">{s.player || "–"}</span>}
-          <span className="flex items-center gap-0.5" title={s.heroes.length > 1 ? `Swapped: ${s.heroes.join(" › ")}` : undefined}>
-            {s.heroes.length ? s.heroes.map((h, k) => (
-              <span key={h} className="flex items-center gap-0.5">
-                {k > 0 && <span className="text-[11px] text-faint">›</span>}
-                <Portrait hero={h} size={24} />
-              </span>
-            )) : <span className="text-[12px] text-faint">–</span>}
-          </span>
-        </div>
-      ))}
-    </div>
+  const cols = "grid grid-cols-[40px_repeat(5,minmax(0,1fr))] items-center gap-x-2";
+  const heroes = (list: string[]) => (
+    <span className="flex min-w-0 items-center gap-0.5" title={list.length > 1 ? `Swapped: ${list.join(" › ")}` : list[0]}>
+      {list.length ? list.map((h, k) => (
+        <span key={h} className="flex items-center gap-0.5">
+          {k > 0 && <span className="text-[10px] text-faint">›</span>}
+          <Portrait hero={h} size={k ? 20 : 26} />
+        </span>
+      )) : <span className="text-[12px] text-faint">–</span>}
+    </span>
   );
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {col("Us", "ours")}
-      {col("Them", "theirs")}
+    <div className="flex flex-col gap-1.5">
+      <div className={cols}>
+        <span />
+        {SLOT_ROLES.map((r, i) => <RoleIcon key={i} role={r} size={13} className="opacity-70" />)}
+      </div>
+      <div className={cols}>
+        <span className="text-[12px] text-sub">Us</span>
+        {g.ours.map((s, i) => (
+          <span key={i} className="flex min-w-0 flex-col gap-0.5">
+            {heroes(s.heroes)}
+            <span className="flex min-w-0 items-center gap-1 text-[11px] text-sub">
+              {s.player && roleOf.get(s.player) !== SLOT_ROLES[i] && <RoleIcon role={roleOf.get(s.player) ?? ""} size={11} />}
+              <span className="truncate">{s.player || "–"}</span>
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className={cols}>
+        <span className="text-[12px] text-sub">Them</span>
+        {g.theirs.map((s, i) => <span key={i}>{heroes(s.heroes)}</span>)}
+      </div>
     </div>
   );
 }
