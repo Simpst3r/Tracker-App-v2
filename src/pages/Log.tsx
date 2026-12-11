@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { monthName } from "../components/pickers";
-import { Button, Card, Kbd, PageHead, SidePanel, useWidth } from "../components/ui";
+import { Button, Card, Kbd, PageHead, SidePanel, useNarrow } from "../components/ui";
 import { addSeries, gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -44,9 +44,8 @@ export function LogPage() {
     return () => window.removeEventListener("keydown", h);
   });
 
-  const [listRef, listW] = useWidth<HTMLDivElement>();
   // Tiles switch to short names by the room the list really has (also mid-animation).
-  const narrow = listW > 0 && listW < 1000;
+  const [listRef, narrow] = useNarrow<HTMLDivElement>(1000);
   const toggle = (id: string) => setSel(sel === id ? null : id);
   const nMaps = data.games.filter((g) => g.map).length;
   const block = (s: Series, key: string) => <SeriesBlock key={key} s={s} sel={sel === s.id} narrow={narrow} onClick={() => toggle(s.id)} />;

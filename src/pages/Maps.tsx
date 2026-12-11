@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, toneText, toneTile, useTone, useWidth } from "../components/ui";
+import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags,
   type Flag, type Rec, type View,
@@ -17,7 +17,7 @@ export function MapsPage() {
   const all = useMemo(() => views(data, cfg), [data, cfg]);
   const vs = useMemo(() => applyFilter(all, filter, cfg), [all, filter, cfg]);
   const [sel, setSel] = useState<string | null>(null);
-  const [boardRef, boardW] = useWidth<HTMLDivElement>();
+  const [boardRef, boardNarrow] = useNarrow<HTMLDivElement>(1100);
 
   const byMap = useMemo(() => {
     const m = new Map<string, View[]>();
@@ -62,7 +62,7 @@ export function MapsPage() {
                       </div>
                       <Pct rec={c.rec} className="text-[15px]" />
                     </div>
-                    {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={boardW < 1100 ? shortMap(t.name, cfg.maps.find((m) => m.name === t.name)) : t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
+                    {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={boardNarrow ? shortMap(t.name, cfg.maps.find((m) => m.name === t.name)) : t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                   </div>
                 ))}
               </div>

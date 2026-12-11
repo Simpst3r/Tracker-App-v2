@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useWidth } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -34,8 +34,8 @@ export function PartnersPage() {
   const rank = { Good: 0, Okay: 1, Bad: 2, "": 3 } as const;
   const rows = [...data.partners].sort((a, b) => rank[a.rating] - rank[b.rating] || a.name.localeCompare(b.name));
   const cur = data.partners.find((p) => p.id === sel);
-  const [listRef, listW] = useWidth<HTMLDivElement>();
-  const wide = listW > 900;
+  const [listRef, cramped] = useNarrow<HTMLDivElement>(900);
+  const wide = !cramped;
 
   const addTeam = () => {
     const id = uid();

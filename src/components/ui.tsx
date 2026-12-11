@@ -210,16 +210,25 @@ export function WLBar({ rec }: { rec: Rec }) {
 export function SidePanel({ open, width, children, className }: { open: boolean; width: number; children: ReactNode; className?: string }) {
   const last = useRef<ReactNode>(null);
   const [mounted, setMounted] = useState(open);
+  // Width animates only after the content has rendered and painted once at width 0,
+  // so the first (heaviest) render never eats the animation's frames.
+  const [wide, setWide] = useState(open);
   if (open) last.current = children;
   useEffect(() => {
-    if (open) { setMounted(true); return; }
-    const t = setTimeout(() => { setMounted(false); last.current = null; }, 170);
+    if (open) {
+      setMounted(true);
+      let r2 = 0;
+      const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setWide(true)); });
+      return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+    }
+    setWide(false);
+    const t = setTimeout(() => { setMounted(false); last.current = null; }, 180);
     return () => clearTimeout(t);
   }, [open]);
   return (
     <div
-      className="flex min-h-0 shrink-0 justify-end overflow-hidden transition-[width,margin] duration-150 ease-out"
-      style={{ width: open ? width : 0, marginLeft: open ? 16 : 0 }}
+      className="flex min-h-0 shrink-0 justify-end overflow-hidden transition-[width,margin] duration-150 ease-out will-change-[width]"
+      style={{ width: wide ? width : 0, marginLeft: wide ? 16 : 0 }}
       aria-hidden={!open}
     >
       <div className={cx("flex min-h-0 shrink-0 flex-col", className)} style={{ width }}>
@@ -251,19 +260,23 @@ export function CopyButton({ text, label, size = "icon", title = "Copy" }: { tex
   );
 }
 
-/** Live width of an element, so layouts can switch by the room they really have (also mid-animation). */
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+/**
+ * Is the element narrower than `below` px? Re-renders only when that flips, not on
+ * every pixel, so animations that resize the element stay smooth.
+ */
+export function useNarrow<T extends HTMLElement>(below: number): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
-  const [w, setW] = useState(0);
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    const check = (w: number) => setNarrow(w > 0 && w < below);
+    const ro = new ResizeObserver(([e]) => check(e.contentRect.width));
     ro.observe(el);
-    setW(el.getBoundingClientRect().width);
+    check(el.getBoundingClientRect().width);
     return () => ro.disconnect();
-  }, []);
-  return [ref, w];
+  }, [below]);
+  return [ref, narrow];
 }
 
 /** Text input with its copy button built in. */
