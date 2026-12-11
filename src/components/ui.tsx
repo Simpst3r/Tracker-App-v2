@@ -132,8 +132,6 @@ export const toneTile: Record<Tone, string> = {
   bad: "bg-[var(--tile-bad)] border-bad-line",
   faint: "bg-card border-line",
 };
-export const toneBar: Record<Tone, string> = { good: "bg-good", mid: "bg-mid", bad: "bg-bad", faint: "bg-faint" };
-
 export function useTone() {
   const { cfg } = useStore();
   return (r: Rec) => tone(r, cfg);

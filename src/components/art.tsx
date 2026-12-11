@@ -1,4 +1,4 @@
-import { FALLBACK_GLYPH, MODE_GLYPHS, ROLE_GLYPHS, ROLE_NAMES, shortMap } from "../lib/defaults";
+import { FALLBACK_GLYPH, MODE_GLYPHS, ROLE_GLYPHS, ROLE_NAMES } from "../lib/defaults";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 import { cx } from "./ui";
@@ -75,43 +75,6 @@ export function HeroCell({ hero, size = 24 }: { hero: string; size?: number }) {
     <span className="flex min-w-0 items-center gap-2">
       <Portrait hero={hero} size={size} />
       <span className="truncate">{hero}</span>
-    </span>
-  );
-}
-
-/** Small tinted tile with map initials (or art when set). */
-export function MapChip({ map, w = 34, h = 24, result }: { map: string; w?: number; h?: number; result?: string }) {
-  const def = useMapDef(map);
-  const mode = useMode(def?.mode ?? "");
-  const c = mode?.color ?? "#71717a";
-  const ring = result === "W" ? "var(--good)" : result === "L" ? "var(--bad)" : result === "D" ? "var(--faint)" : undefined;
-  return (
-    <span
-      title={`${map}${result ? ` · ${result}` : ""}`}
-      className="relative inline-flex shrink-0 items-center justify-center rounded-[5px] border text-[9px] font-bold"
-      style={{ width: w, height: h, background: `${c}1f`, color: c, borderColor: `${c}55` }}
-    >
-      {initials(map)}
-      {ring && <span className="absolute right-[2px] bottom-[2px] left-[2px] h-[2px] rounded" style={{ background: ring }} />}
-    </span>
-  );
-}
-
-/** Short map name chip tinted by result, with the mode icon. */
-export function MapPill({ map, result, icon = true, tight }: { map: string; result?: string; icon?: boolean; tight?: boolean }) {
-  const def = useMapDef(map);
-  const tone =
-    result === "W" ? "border-good-line bg-good-bg text-good"
-    : result === "L" ? "border-bad-line bg-bad-bg text-bad"
-    : result === "D" ? "border-line bg-muted text-fg2"
-    : "border-dashed border-line bg-card text-sub";
-  return (
-    <span
-      title={`${map || "No map"}${result ? ` · ${result}` : ""}`}
-      className={cx("inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md border pr-1.5 text-[11px] font-medium whitespace-nowrap", icon ? "pl-[3px]" : tight ? "pl-1" : "pl-1.5", tight && "!pr-1", tone)}
-    >
-      {icon && def && <ModeIcon mode={def.mode} size={15} solid />}
-      {map ? shortMap(map, def) : "–"}
     </span>
   );
 }

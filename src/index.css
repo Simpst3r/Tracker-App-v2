@@ -130,6 +130,9 @@ body {
 * { min-width: 0; text-overflow: ellipsis; }
 /* Text that gets squeezed ends in "…" instead of being clipped away. */
 :where(.flex, .inline-flex, .grid) > :where(span, label, p, h2, h3) { overflow: hidden; }
+/* A button that only wraps an icon or portrait keeps its size instead of being squeezed. */
+button:has(> .shrink-0:only-child) { flex-shrink: 0; }
+input[type="checkbox"] { accent-color: var(--match); }
 .scroll-y { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .truncate-all { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -143,6 +146,22 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 :focus-visible { outline: 2px solid var(--match); outline-offset: 1px; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .5; }
+
+/* One chevron for every dropdown (selects and type-to-pick inputs), same in light and dark. */
+select, input[list] {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+input[list] { padding-right: 28px; }
+input[list]::-webkit-calendar-picker-indicator { opacity: 0; }
+select option { background: var(--card); color: var(--fg); }
+
+/* Respect Windows' "show animations" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
 
 }
 

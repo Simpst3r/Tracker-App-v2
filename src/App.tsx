@@ -1,15 +1,34 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Sidebar, type Page } from "./components/Sidebar";
 import { Button, Input } from "./components/ui";
 import { useStore } from "./lib/store";
 import { LogPage } from "./pages/Log";
-import { MapsPage } from "./pages/Maps";
-import { PlayersPage } from "./pages/Players";
-import { CompsPage } from "./pages/Comps";
-import { BansPage } from "./pages/Bans";
-import { PartnersPage } from "./pages/Partners";
-import { ReviewPage } from "./pages/Review";
-import { SettingsPage } from "./pages/Settings";
+
+// The Match log opens first, so it ships in the main bundle. Other pages (and the chart library,
+// used only on Maps) load as their own chunks, then get warmed up once the app is idle.
+const load = {
+  maps: () => import("./pages/Maps").then((m) => ({ default: m.MapsPage })),
+  players: () => import("./pages/Players").then((m) => ({ default: m.PlayersPage })),
+  comps: () => import("./pages/Comps").then((m) => ({ default: m.CompsPage })),
+  bans: () => import("./pages/Bans").then((m) => ({ default: m.BansPage })),
+  partners: () => import("./pages/Partners").then((m) => ({ default: m.PartnersPage })),
+  review: () => import("./pages/Review").then((m) => ({ default: m.ReviewPage })),
+  settings: () => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })),
+};
+const MapsPage = lazy(load.maps);
+const PlayersPage = lazy(load.players);
+const CompsPage = lazy(load.comps);
+const BansPage = lazy(load.bans);
+const PartnersPage = lazy(load.partners);
+const ReviewPage = lazy(load.review);
+const SettingsPage = lazy(load.settings);
+
+function usePreload() {
+  useEffect(() => {
+    const idle = (window as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
+    idle(() => { for (const f of Object.values(load)) void f(); });
+  }, []);
+}
 
 function useTheme() {
   const { cfg } = useStore();
@@ -29,6 +48,7 @@ export function App() {
   const { ready, data, save } = useStore();
   const [page, setPage] = useState<Page>("log");
   useTheme();
+  usePreload();
   if (!ready) return null;
   return (
     <div className="flex h-full">
@@ -39,7 +59,7 @@ export function App() {
             <span className="truncate">{save.message} Retrying…</span>
           </div>
         )}
-        {!data && page !== "settings" ? <Welcome /> : <PageView page={page} />}
+        {!data && page !== "settings" ? <Welcome /> : <Suspense fallback={null}><PageView page={page} /></Suspense>}
       </main>
     </div>
   );

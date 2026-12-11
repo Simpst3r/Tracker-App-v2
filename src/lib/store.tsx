@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as be from "./backend";
 import { defaultConfig } from "./defaults";
-import { generateSample } from "./sample";
 import { defaultFilter, type Filter } from "./stats";
 import type { Config, TeamData } from "./types";
 import { fromWorkbook, toWorkbook } from "./workbook";
@@ -130,6 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     for (let i = 2; existing.has(f.toLowerCase()); i++) f = be.fileNameFor(`${name} ${i}`);
     let d = emptyTeam(name);
     if (sample) {
+      const { generateSample } = await import("./sample"); // only needed for sample teams
       const s = generateSample(cfgRef.current);
       d = { ...s.data, teamName: name };
       if (cfgRef.current.patches.length === 0) setCfg((c) => ({ ...c, patches: s.patches }));
