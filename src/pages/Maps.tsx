@@ -6,7 +6,7 @@ import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Card, cx, Empty, PageHead, Pct, RecText, Select, SampleBars, SidePanel, toneText, toneTile, useTone, useNarrow } from "../components/ui";
 import {
-  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, type TrendPoint,
+  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
   type Flag, type Rec, type View,
 } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -97,21 +97,40 @@ function Tile({ name, label, rec, flags, active, onClick }: { name: string; labe
 }
 
 function Trend({ all }: { all: View[] }) {
-  const { cfg } = useTeam();
+  const { cfg, filter } = useTeam();
   const [mode, setMode] = useState("");
   const [map, setMap] = useState("");
+  // Lines can be switched off to focus on one; at least one stays on.
+  const [show, setShow] = useState({ match: true, scrim: true });
+  const toggle = (k: "match" | "scrim") => setShow((x) => (x[k] && !x[k === "match" ? "scrim" : "match"] ? x : { ...x, [k]: !x[k] }));
   const mapList = cfg.maps.filter((m) => !mode || m.mode === mode);
-  const list = all.filter((v) => (!mode || v.mode === mode) && (!map || v.g.map === map));
-  const points = weeklyTrend(list);
-  const patches = cfg.patches.map((p) => ({ ...p, week: weekStart(p.date) })).filter((p) => points.some((x) => x.week === p.week));
+  const list = all.filter((v) => (!mode || v.mode === mode) && (!map || v.g.map === map)).sort((a, b) => a.date.localeCompare(b.date));
+  // The x-axis spans the date range picked in the filter bar.
+  const from = rangeStart(filter, cfg);
+  const to = filter.range === "all" ? "" : filter.range === "custom" ? filter.to || today() : today();
+  const points = weeklyTrend(list, from, to);
+  const daily = points.length > 1 && trendStep(points[0].week, points[points.length - 1].week) === 1;
+  const bucket = (d: string) => (daily ? d : weekStart(d));
+  const patches = cfg.patches.map((p) => ({ ...p, week: bucket(p.date) })).filter((p) => points.some((x) => x.week === p.week));
   return (
     <Card>
       <div className="flex h-[44px] items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-5">
           <h2 className="m-0 text-[14px] font-semibold" title="Each point is the win % of every map up to that week, so the last point matches the win % below">Win % over time</h2>
           <span className="flex items-center gap-4 text-[12px] text-sub">
-            <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--match)]" />Matches</span>
-            <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded bg-[color:var(--scrim)]" />Scrims</span>
+            {(["match", "scrim"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={show[k]}
+                title={show[k] ? "Click to hide" : "Click to show"}
+                onClick={() => toggle(k)}
+                className={cx("flex h-[24px] items-center gap-1.5 rounded-md px-1.5 hover:bg-muted", !show[k] && "opacity-40 line-through")}
+              >
+                <span className={cx("h-[2px] w-4 rounded", k === "match" ? "bg-[color:var(--match)]" : "bg-[color:var(--scrim)]")} />
+                {k === "match" ? "Matches" : "Scrims"}
+              </button>
+            ))}
             <span className="flex items-center gap-1.5"><span className="h-3 w-0 border-l border-dashed border-sub" />Patch</span>
           </span>
         </div>
@@ -127,7 +146,7 @@ function Trend({ all }: { all: View[] }) {
         </div>
       </div>
       <div className="h-[130px] px-2 pb-2">
-        {points.length < 2 ? <Empty className="h-full">Not enough weeks yet</Empty> : (
+        {!list.length ? <Empty className="h-full">No maps in this range</Empty> : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--line-soft)" vertical={false} />
@@ -136,19 +155,19 @@ function Trend({ all }: { all: View[] }) {
               <Tooltip
                 cursor={{ stroke: "var(--faint)", strokeWidth: 1 }}
                 contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12, color: "var(--fg)" }}
-                labelFormatter={(w) => `Week of ${fmtDate(String(w))}`}
+                labelFormatter={(w) => (daily ? fmtDate(String(w)) : `Week of ${fmtDate(String(w))}`)}
                 formatter={(v, name, item) => {
                   const p = item.payload as TrendPoint;
                   const [tot, wk] = name === "Matches" ? [p.tm, p.wm] : [p.ts, p.ws];
-                  return [`${v}% ${fmtRec(tot)} · this week ${fmtRec(wk)}`, name];
+                  return [`${v}% ${fmtRec(tot)} · ${daily ? "that day" : "that week"} ${fmtRec(wk)}`, name];
                 }}
               />
               {patches.map((p) => (
                 <ReferenceLine key={p.date + p.label} x={p.week} stroke="var(--sub)" strokeDasharray="3 3" label={{ value: p.label, position: "insideTopLeft", fill: "var(--sub)", fontSize: 11 }} />
               ))}
               <ReferenceLine y={50} stroke="var(--line)" />
-              <Line name="Matches" dataKey="match" stroke="var(--match)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--match)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
-              <Line name="Scrims" dataKey="scrim" stroke="var(--scrim)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--scrim)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
+              {show.match && <Line name="Matches" dataKey="match" stroke="var(--match)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--match)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />}
+              {show.scrim && <Line name="Scrims" dataKey="scrim" stroke="var(--scrim)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--scrim)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />}
             </LineChart>
           </ResponsiveContainer>
         )}

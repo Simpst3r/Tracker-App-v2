@@ -65,8 +65,17 @@ export function shortMap(name: string, def?: { short?: string }): string {
   return w[0] === "New" && w[1] ? w[1] : w[0];
 }
 
+/** FACEIT League Season 10 map pool (from Hertz, Dec 11 2026). New installs start with only these in pool. */
+export const FACEIT_S10_POOL = [
+  "Busan", "Nepal", "Samoa",
+  "Eichenwalde", "Paraíso", "Neon Junction",
+  "Suravasa", "Aatlis", "New Junk City",
+  "Colosseo", "Esperança",
+  "Junkertown", "Route 66", "Shambali Monastery",
+];
+
 const MAPS: MapDef[] = Object.entries(MAP_LIST).flatMap(([mode, list]) =>
-  list.map(([name, points]) => ({ name, mode, points, inPool: true })),
+  list.map(([name, points]) => ({ name, mode, points, inPool: FACEIT_S10_POOL.includes(name) })),
 );
 
 const HERO_LIST: Record<Role, string[]> = {

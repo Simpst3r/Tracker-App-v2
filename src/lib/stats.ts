@@ -228,18 +228,25 @@ export function weekStart(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** One point per week. scrim/match = running win % up to and including that week, so the last point
- * equals the win % shown for the same filter. ws/wm = that week's own record, for the tooltip. */
+/** One point per bucket (a day for short ranges, else a week). scrim/match = running win % up to and
+ * including that bucket, so the last point equals the win % shown for the same filter.
+ * ws/wm = that bucket's own record, for the tooltip. */
 export interface TrendPoint { week: string; scrim: number | null; match: number | null; ws: Rec; wm: Rec; ts: Rec; tm: Rec }
 
-export function weeklyTrend(vs: View[]): TrendPoint[] {
+/** Days per trend bucket for a date span: daily up to ~6 weeks, else weekly. */
+export const trendStep = (from: string, to: string) =>
+  (new Date(to).getTime() - new Date(from).getTime()) / 864e5 <= 45 ? 1 : 7;
+
+/** vs must be sorted by date. from/to set the x-axis span (default: first to last map). */
+export function weeklyTrend(vs: View[], from = "", to = ""): TrendPoint[] {
   if (!vs.length) return [];
+  const lo = from || vs[0].date, hi = to || vs[vs.length - 1].date;
+  const step = trendStep(lo, hi);
+  const key = (d: string) => (step === 1 ? d : weekStart(d));
   const weeks = new Map<string, { s: Rec; m: Rec }>();
-  let w = weekStart(vs[0].date);
-  const last = weekStart(vs[vs.length - 1].date);
-  while (w <= last) { weeks.set(w, { s: emptyRec(), m: emptyRec() }); w = addDays(w, 7); }
+  for (let w = key(lo); w <= key(hi); w = addDays(w, step)) weeks.set(w, { s: emptyRec(), m: emptyRec() });
   for (const v of vs) {
-    const b = weeks.get(weekStart(v.date));
+    const b = weeks.get(key(v.date));
     if (b) add(v.s.type === "Match" ? b.m : b.s, v.g.result);
   }
   const ts = emptyRec(), tm = emptyRec();
@@ -248,7 +255,7 @@ export function weeklyTrend(vs: View[]): TrendPoint[] {
     sum(ts, b.s); sum(tm, b.m);
     return {
       week, ws: b.s, wm: b.m, ts: { ...ts }, tm: { ...tm },
-      // A line only draws on weeks that type was played, so each dot is a real data week.
+      // A line only draws on buckets that type was played, so each dot is a real data point.
       scrim: b.s.n ? pct(ts) : null, match: b.m.n ? pct(tm) : null,
     };
   });

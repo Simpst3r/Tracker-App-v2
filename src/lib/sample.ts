@@ -5,6 +5,7 @@ import type { Attack, Config, Game, Partner, Patch, PointRound, Review, Role, Se
 import { SLOT_ROLES } from "./types";
 import { addDays, today } from "./stats";
 import { uid } from "./workbook";
+import { FACEIT_S10_POOL } from "./defaults";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -66,7 +67,9 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
   const heroNames = new Set(cfg.heroes.map((h) => h.name));
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const valid = (h: string) => heroNames.has(h);
-  const pool = cfg.maps.filter((m) => m.inPool);
+  // Sample series use the FACEIT League Season 10 pool; fall back to "In pool" maps if those names aren't set up.
+  const s10 = cfg.maps.filter((m) => FACEIT_S10_POOL.includes(m.name));
+  const pool = s10.length >= 10 ? s10 : cfg.maps.filter((m) => m.inPool);
   const modeOf = new Map(cfg.modes.map((m) => [m.name, m]));
   const scoringOf = (map: string) => modeOf.get(pool.find((m) => m.name === map)?.mode ?? "")?.scoring ?? "control";
   const mapStrength = new Map(pool.map((m) => [m.name, (r() - 0.5) * 0.45]));
