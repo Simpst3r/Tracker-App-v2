@@ -139,7 +139,8 @@ export function compMatches(comp: string[], g: Game): boolean {
 
 /* ---------- objectives ---------- */
 
-export interface Objective { label: string; value: string; sub: string; rec?: Rec }
+/** group splits payload stats into Attack / Defense rows. */
+export interface Objective { label: string; value: string; sub: string; rec?: Rec; group?: string }
 
 export function objectives(vs: View[], scoring: string, points: string[]): Objective[] {
   if (scoring === "control" || scoring === "flashpoint") {
@@ -158,26 +159,29 @@ export function objectives(vs: View[], scoring: string, points: string[]): Objec
   if (scoring === "payload") {
     const n = vs.length;
     if (!n) return [];
-    const fullUs = vs.filter((v) => v.g.us.caps >= 3).length;
-    const fullThem = vs.filter((v) => v.g.them.caps >= 3).length;
-    const reach = (k: number) => vs.filter((v) => v.g.us.caps >= k).length;
-    const held = (k: number) => vs.filter((v) => v.g.them.caps < k).length;
+    // Win rate per checkpoint = how often we captured it (attack) or kept them off it (defense).
+    const take = (k: number): Rec => ({ w: vs.filter((v) => v.g.us.caps >= k).length, l: vs.filter((v) => v.g.us.caps < k).length, d: 0, n });
+    const hold = (k: number): Rec => ({ w: vs.filter((v) => v.g.them.caps < k).length, l: vs.filter((v) => v.g.them.caps >= k).length, d: 0, n });
     return [
-      { label: "We take A", value: `${Math.round((reach(1) / n) * 100)}%`, sub: `${reach(1)}/${n}` },
-      { label: "We finish", value: `${Math.round((fullUs / n) * 100)}%`, sub: `${fullUs}/${n}` },
-      { label: "We hold A", value: `${Math.round((held(1) / n) * 100)}%`, sub: `${held(1)}/${n}` },
-      { label: "They finish", value: `${Math.round((fullThem / n) * 100)}%`, sub: `${fullThem}/${n}` },
+      ...[1, 2, 3].map((k) => { const r = take(k); return { group: "Attack", label: "ABC"[k - 1], value: `${pct(r)}%`, sub: `${r.w}/${n}`, rec: r }; }),
+      ...[1, 2, 3].map((k) => { const r = hold(k); return { group: "Defense", label: "ABC"[k - 1], value: `${pct(r)}%`, sub: `${r.w}/${n}`, rec: r }; }),
     ];
   }
   if (scoring === "push") {
-    const us = vs.filter((v) => !v.g.pushUsFull).map((v) => v.g.pushUs).filter((x): x is number => x !== null);
-    const them = vs.filter((v) => !v.g.pushThemFull).map((v) => v.g.pushThem).filter((x): x is number => x !== null);
-    const avg = (a: number[]) => (a.length ? (a.reduce((s, x) => s + x, 0) / a.length).toFixed(1) : "–");
-    const fulls = vs.filter((v) => v.g.pushUsFull).length;
+    const side = (full: (v: View) => boolean, m: (v: View) => number | null) => {
+      const list = vs.filter((v) => !full(v)).map(m).filter((x): x is number => x !== null);
+      const fulls = vs.filter(full).length;
+      const avg = list.length ? (list.reduce((a, x) => a + x, 0) / list.length).toFixed(1) : "–";
+      const best = fulls ? "Full" : list.length ? `${Math.max(...list).toFixed(1)}m` : "–";
+      return { avg: avg === "–" ? avg : `${avg}m`, best, n: list.length + fulls };
+    };
+    const us = side((v) => v.g.pushUsFull, (v) => v.g.pushUs);
+    const them = side((v) => v.g.pushThemFull, (v) => v.g.pushThem);
     return [
-      { label: "Our avg push", value: `${avg(us)}m`, sub: `${us.length} not full` },
-      { label: "Their avg push", value: `${avg(them)}m`, sub: `${them.length} not full` },
-      { label: "Full push", value: `${vs.length ? Math.round((fulls / vs.length) * 100) : 0}%`, sub: `${fulls}/${vs.length}` },
+      { group: "Us", label: "Average", value: us.avg, sub: `${us.n} maps` },
+      { group: "Us", label: "Best", value: us.best, sub: "" },
+      { group: "Them", label: "Average", value: them.avg, sub: `${them.n} maps` },
+      { group: "Them", label: "Best", value: them.best, sub: "" },
     ];
   }
   return [];

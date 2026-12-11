@@ -1,9 +1,9 @@
 import { Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
-import { LineupDetail, ScoreDetail } from "../components/ScoreDetail";
+import { LineupDetail, ReplayCode, ScoreDetail } from "../components/ScoreDetail";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, Label, PageHead, ResultChip, Seg, Select, SidePanel, TagChip } from "../components/ui";
+import { Button, Card, cx, Label, PageHead, ResultChip, Seg, Select, SidePanel, TagChip } from "../components/ui";
 import { scoreLine } from "../lib/score";
 import { today } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -125,8 +125,7 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
         </div>
         <div className="flex h-[34px] items-center gap-2">
           <Label className="w-[44px]">Replay</Label>
-          <span className="flex-1 truncate font-mono text-[13px]">{g.replay || <span className="font-sans text-faint">No code</span>}</span>
-          <CopyButton text={g.replay} label="Copy" title="Copy replay code" />
+          <ReplayCode code={g.replay} className="!h-[28px] !px-2 !text-[13px]" />
         </div>
         <div className="flex h-[30px] items-center gap-2 text-[12px] text-sub">
           <span>Requested by</span>

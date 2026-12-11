@@ -90,3 +90,16 @@ export function scoreLine(g: Game, scoring: Scoring): string {
 }
 
 export const canDraw = (scoring: Scoring) => scoring === "payload" || scoring === "push";
+
+/** Shortest score text, for map tiles in the log. */
+export function scoreShort(g: Game, scoring: Scoring): string {
+  if (scoring === "control" || scoring === "flashpoint") return scoreLine(g, scoring);
+  if (scoring === "push") {
+    if (g.pushUs === null && g.pushThem === null && !g.pushUsFull && !g.pushThemFull) return "";
+    const f = (full: boolean, m: number | null) => (full ? "Full" : m === null ? "?" : `${m}`);
+    return `${f(g.pushUsFull, g.pushUs)} vs ${f(g.pushThemFull, g.pushThem)}m`;
+  }
+  if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null) return "";
+  const r = (a: Attack) => (a.caps >= 3 ? `Full${a.time ? ` ${a.time}` : ""}` : a.caps === 0 ? (a.meters ? `A −${a.meters}m` : "0") : `${"ABC"[a.caps - 1]}${a.meters ? ` +${a.meters}m` : ""}`);
+  return `${r(g.us)} vs ${r(g.them)}`;
+}

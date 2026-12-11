@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useWidth } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, ResultChip, Select, SidePanel, useWidth } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -88,6 +88,7 @@ export function PartnersPage() {
 function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
   const { data, update } = useTeam();
   const [confirm, setConfirm] = useState(false);
+  const ensure = (x: Partner) => { if (!x.players.length) x.players.push({ tag: "", role: "" }); };
   const edit = (fn: (x: Partner) => void) => update((d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
   const recent = data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
@@ -116,31 +117,26 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
             ))}
           </div>
           <Label>Discord</Label>
-          <div className="flex gap-1">
-            <Input value={p.discord} placeholder="Contact" onChange={(e) => edit((x) => (x.discord = e.target.value))} />
-            <CopyButton text={p.discord} title="Copy Discord" />
-          </div>
+          <InputCopy value={p.discord} placeholder="Contact" onChange={(v) => edit((x) => (x.discord = v))} title="Copy Discord" />
         </div>
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
             <Label>Battletags</Label>
             <span className="flex items-center gap-1">
               <CopyButton text={p.players.map((x) => x.tag.trim()).filter(Boolean).join("\n")} label="Copy all" title="Copy every battletag, one per line" />
-              <Button size="sm" variant="ghost" onClick={() => edit((x) => x.players.push({ tag: "", role: "" }))}><Plus size={13} />Add</Button>
+              <Button size="sm" variant="ghost" onClick={() => edit((x) => { ensure(x); x.players.push({ tag: "", role: "" }); })}><Plus size={13} />Add more</Button>
             </span>
           </div>
-          {p.players.map((pl, i) => (
+          {(p.players.length ? p.players : [{ tag: "", role: "" as const }]).map((pl, i) => (
             <div key={i} className="flex items-center gap-2">
               <RoleIcon role={pl.role} />
-              <Input value={pl.tag} placeholder="Name#1234" onChange={(e) => edit((x) => (x.players[i].tag = e.target.value))} className="h-[30px] flex-1 font-mono text-[12px]" />
-              <Select value={pl.role} onChange={(e) => edit((x) => (x.players[i].role = e.target.value as typeof pl.role))} className="h-[30px] w-[104px] shrink-0">
+              <InputCopy value={pl.tag} placeholder="Name#1234" onChange={(v) => edit((x) => { ensure(x); x.players[i].tag = v; })} className="flex-1" inputClassName="h-[30px] font-mono text-[12px]" title="Copy battletag" />
+              <Select value={pl.role} onChange={(e) => edit((x) => { ensure(x); x.players[i].role = e.target.value as typeof pl.role; })} className="h-[30px] w-[118px] shrink-0">
                 <option value="">Role</option><option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
               </Select>
-              <CopyButton text={pl.tag.trim()} size="icon-sm" title="Copy battletag" />
               <Button size="icon-sm" variant="ghost" aria-label="Remove player" onClick={() => edit((x) => { x.players.splice(i, 1); })}><X size={14} /></Button>
             </div>
           ))}
-          {!p.players.length && <span className="text-[12px] text-faint">No battletags yet</span>}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Recent</Label>

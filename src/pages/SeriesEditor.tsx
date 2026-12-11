@@ -1,8 +1,8 @@
-import { CalendarDays, Copy, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
-import { Button, cx, Input, Kbd, Label, Seg, Select } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, Seg, Select } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
 import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
@@ -14,7 +14,7 @@ import { uid } from "../lib/workbook";
 
 type Picker = { side: "ours" | "theirs"; i: number; k: number } | { ban: "ourBan" | "theirBan" } | null;
 
-export function SeriesEditor({ seriesId, onClose }: { seriesId: string; onClose: () => void }) {
+export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; onClose: () => void; onDone?: () => void }) {
   const { data, cfg, setCfg, update } = useTeam();
   const s = data.series.find((x) => x.id === seriesId);
   const games = useMemo(() => gamesOf(data, seriesId), [data, seriesId]);
@@ -88,6 +88,7 @@ export function SeriesEditor({ seriesId, onClose }: { seriesId: string; onClose:
           <p className="m-0 mt-0.5 text-[12px] text-sub">{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</p>
         </div>
         <div className="flex items-center gap-1">
+          {onDone && !confirmDel && <Button size="sm" onClick={onDone} title="Back to the read-only view">Done</Button>}
           {confirmDel ? (
             <>
               <Button size="sm" variant="danger" onClick={() => { update((d) => deleteSeries(d, seriesId)); onClose(); }}>Delete series</Button>
@@ -196,8 +197,7 @@ export function SeriesEditor({ seriesId, onClose }: { seriesId: string; onClose:
                 </div>
                 <div className="flex items-center gap-2">
                   <Label className="w-12 shrink-0">Replay</Label>
-                  <Input value={g.replay} placeholder="Code" onChange={(e) => editGame((x) => (x.replay = e.target.value.toUpperCase().trim()))} className="font-mono" />
-                  <Button size="icon" title="Copy" disabled={!g.replay} onClick={() => void navigator.clipboard?.writeText(g.replay)}><Copy size={14} /></Button>
+                  <InputCopy value={g.replay} placeholder="Code" onChange={(v) => editGame((x) => (x.replay = v.toUpperCase().trim()))} className="flex-1" inputClassName="font-mono" title="Copy replay code" />
                 </div>
               </div>
 
@@ -401,7 +401,7 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
                 aria-label="Player"
                 value={s.player}
                 onChange={(e) => setSlot(i, (x) => (x.player = e.target.value))}
-                className="h-[28px] w-[92px] shrink-0 truncate rounded-md border border-transparent bg-transparent px-1 text-[13px] hover:border-line"
+                className="h-[28px] w-[104px] shrink-0 truncate rounded-md border border-transparent bg-transparent px-1 text-[13px] hover:border-line"
               >
                 <option value="">Player</option>
                 {roster.filter((p) => p.role === role).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}

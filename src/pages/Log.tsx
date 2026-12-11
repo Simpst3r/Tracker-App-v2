@@ -2,16 +2,23 @@ import { Star } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { MapPill } from "../components/art";
 import { fmtDate, monthName } from "../components/pickers";
-import { Button, Card, cx, Kbd, PageHead, ResultChip, SidePanel, TagChip, useWidth } from "../components/ui";
+import { Button, Card, cx, Kbd, PageHead, ResultChip, Seg, SidePanel, TagChip, useWidth } from "../components/ui";
 import { addSeries, gamesOf } from "../lib/entry";
 import { emptyRec, fmtRec, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Series } from "../lib/types";
 import { SeriesEditor } from "./SeriesEditor";
+import { SeriesBlock, SeriesGroup } from "./LogLayouts";
+import { SeriesView } from "./SeriesView";
 
 export function LogPage() {
   const { data, cfg, update } = useTeam();
-  const [sel, setSel] = useState<string | null>(() => data.series.find((s) => s.live)?.id ?? null);
+  const [sel, setSelRaw] = useState<string | null>(() => data.series.find((s) => s.live)?.id ?? null);
+  const [editing, setEditing] = useState(() => !!data.series.find((s) => s.live));
+  const setSel = (id: string | null, edit = false) => { setSelRaw(id); setEditing(edit); };
+  // MOCKUP: layout switch for comparing options (removed once one is picked).
+  const [layout, setLayoutRaw] = useState<"A" | "B" | "now">(() => (localStorage.getItem("mockLogLayout") as "A" | "B" | "now") || "A");
+  const setLayout = (v: "A" | "B" | "now") => { localStorage.setItem("mockLogLayout", v); setLayoutRaw(v); };
 
   const sorted = useMemo(() => [...data.series].sort((a, b) => b.date.localeCompare(a.date)), [data.series]);
   const favorites = sorted.filter((s) => s.favorite);
@@ -29,7 +36,7 @@ export function LogPage() {
     let id = "";
     const lastTour = sorted.find((s) => s.type === "Match")?.tournament ?? cfg.tags.find((t) => t.name !== "Scrim")?.name ?? "";
     update((d) => { id = addSeries(d, type, lastTour).id; });
-    setTimeout(() => setSel(id), 0);
+    setTimeout(() => setSel(id, true), 0);
   };
 
   useEffect(() => {
@@ -45,7 +52,7 @@ export function LogPage() {
   const [listRef, listW] = useWidth<HTMLDivElement>();
   // Switch layout by the room the list really has, so columns never get cut mid-animation.
   const compact = listW > 0 && listW < 1060;
-  const toggle = (id: string) => setSel((cur) => (cur === id ? null : id));
+  const toggle = (id: string) => setSel(sel === id ? null : id);
   const nMaps = data.games.filter((g) => g.map).length;
 
   return (
@@ -54,6 +61,7 @@ export function LogPage() {
         title="Match log"
         right={
           <>
+            <Seg value={layout} onChange={setLayout} options={[{ value: "A", label: "Mock A" }, { value: "B", label: "Mock B" }, { value: "now", label: "Current" }]} />
             <Button onClick={() => start("Scrim")} title="Ctrl+N">New scrim</Button>
             <Button variant="primary" onClick={() => start("Match")} title="Ctrl+M">New match</Button>
           </>
@@ -62,6 +70,30 @@ export function LogPage() {
       <div className="flex min-h-0 flex-1">
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div ref={listRef} className="scroll-y min-h-0 flex-1">
+            {layout !== "now" ? (
+              <div className="flex flex-col">
+                {favorites.length > 0 && (
+                  <>
+                    <SepDiv label="Favorites" right={`${favorites.length} series`} />
+                    {favorites.map((s) => layout === "A"
+                      ? <SeriesBlock key={`f${s.id}`} s={s} sel={sel === s.id} narrow={listW < 1000} onClick={() => toggle(s.id)} />
+                      : <SeriesGroup key={`f${s.id}`} s={s} sel={sel === s.id} narrow={listW < 900} onClick={() => toggle(s.id)} />)}
+                  </>
+                )}
+                {months.map((m) => {
+                  const rec = emptyRec();
+                  for (const s of m.list) { const r = seriesScore(gamesOf(data, s.id)).res; if (r) { rec.n++; rec[r === "W" ? "w" : r === "L" ? "l" : "d"]++; } }
+                  return (
+                    <Fragment key={m.key}>
+                      <SepDiv label={monthName(m.key)} right={`${fmtRec(rec)} series`} />
+                      {m.list.map((s) => layout === "A"
+                        ? <SeriesBlock key={s.id} s={s} sel={sel === s.id} narrow={listW < 1000} onClick={() => toggle(s.id)} />
+                        : <SeriesGroup key={s.id} s={s} sel={sel === s.id} narrow={listW < 900} onClick={() => toggle(s.id)} />)}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            ) : (
             <table className="t">
               {compact ? (
                 <colgroup>
@@ -108,6 +140,7 @@ export function LogPage() {
                 )}
               </tbody>
             </table>
+            )}
           </div>
           <div className="flex h-10 shrink-0 items-center justify-between border-t border-line px-4 text-[12px] text-sub">
             <span>{data.series.length} series</span>
@@ -116,11 +149,22 @@ export function LogPage() {
         </Card>
         <SidePanel open={!!sel} width={580}>
           <Card className="min-h-0 flex-1 overflow-hidden">
-            {sel && <SeriesEditor seriesId={sel} onClose={() => setSel(null)} />}
+            {sel && (editing
+              ? <SeriesEditor seriesId={sel} onClose={() => setSel(null)} onDone={() => setEditing(false)} />
+              : <SeriesView seriesId={sel} onEdit={() => setEditing(true)} onClose={() => setSel(null)} />)}
           </Card>
         </SidePanel>
       </div>
     </>
+  );
+}
+
+function SepDiv({ label, right }: { label: string; right: string }) {
+  return (
+    <div className="sticky top-0 z-[1] flex h-9 items-center justify-between border-b border-line bg-bg px-4 text-[12px] font-semibold text-fg2">
+      <span>{label}</span>
+      <span className="font-normal text-sub">{right}</span>
+    </div>
   );
 }
 

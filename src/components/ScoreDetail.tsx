@@ -1,3 +1,5 @@
+import { Check, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 import { payloadSummary } from "../lib/score";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES, type Attack, type Game, type Scoring } from "../lib/types";
@@ -90,4 +92,29 @@ export function LineupDetail({ g }: { g: Game }) {
       {col("Them", "theirs")}
     </div>
   );
+}
+
+/** Replay code shown as a button: click copies it. */
+export function ReplayCode({ code, className }: { code: string; className?: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1200); return () => clearTimeout(t); }, [done]);
+  if (!code) return <span className={cx("text-[11px] text-faint", className)}>No code</span>;
+  return (
+    <button
+      type="button"
+      title="Copy replay code"
+      onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(code); setDone(true); }}
+      className={cx("inline-flex h-[22px] items-center gap-1 rounded-md border border-line bg-card px-1.5 font-mono text-[11px] text-fg2 hover:border-sub hover:text-fg", className)}
+    >
+      {done ? <Check size={12} className="text-good" /> : <Copy size={11} className="text-faint" />}
+      {code}
+    </button>
+  );
+}
+
+/** Scoring type of a map, by its mode. */
+export function useScoring(map: string): Scoring {
+  const { cfg } = useTeam();
+  const mode = cfg.maps.find((m) => m.name === map)?.mode;
+  return cfg.modes.find((m) => m.name === mode)?.scoring ?? "control";
 }

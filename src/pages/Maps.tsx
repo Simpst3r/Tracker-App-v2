@@ -44,7 +44,7 @@ export function MapsPage() {
       <div className="flex min-h-0 flex-1">
         <div className="scroll-y -mr-3 min-h-0 flex-1 pr-3">
           <div className="flex flex-col gap-4 pb-2">
-            <Trend all={applyFilter(all, { ...filter, type: "all", tournament: "" }, cfg)} />
+            <Trend all={vs} />
             <Card>
               <div className="flex h-[44px] items-center gap-6 border-b border-line px-4 text-[13px]">
                 <span className="flex items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
@@ -98,8 +98,10 @@ function Tile({ name, label, rec, flags, active, onClick }: { name: string; labe
 
 function Trend({ all }: { all: View[] }) {
   const { cfg } = useTeam();
-  const [scope, setScope] = useState("all");
-  const list = scope === "all" ? all : scope.startsWith("mode:") ? all.filter((v) => v.mode === scope.slice(5)) : all.filter((v) => v.g.map === scope.slice(4));
+  const [mode, setMode] = useState("");
+  const [map, setMap] = useState("");
+  const mapList = cfg.maps.filter((m) => !mode || m.mode === mode);
+  const list = all.filter((v) => (!mode || v.mode === mode) && (!map || v.g.map === map));
   const points = weeklyTrend(list);
   const patches = cfg.patches.map((p) => ({ ...p, week: weekStart(p.date) })).filter((p) => points.some((x) => x.week === p.week));
   return (
@@ -113,11 +115,16 @@ function Trend({ all }: { all: View[] }) {
             <span className="flex items-center gap-1.5"><span className="h-3 w-0 border-l border-dashed border-sub" />Patch</span>
           </span>
         </div>
-        <Select value={scope} onChange={(e) => setScope(e.target.value)} className="h-[30px] w-[200px]">
-          <option value="all">All maps</option>
-          <optgroup label="Modes">{cfg.modes.map((m) => <option key={m.name} value={`mode:${m.name}`}>{m.name}</option>)}</optgroup>
-          <optgroup label="Maps">{cfg.maps.map((m) => <option key={m.name} value={`map:${m.name}`}>{m.name}</option>)}</optgroup>
-        </Select>
+        <div className="flex gap-2">
+          <Select value={mode} onChange={(e) => { setMode(e.target.value); setMap(""); }} className="h-[30px] w-[140px]">
+            <option value="">All modes</option>
+            {cfg.modes.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </Select>
+          <Select value={map} onChange={(e) => setMap(e.target.value)} className="h-[30px] w-[190px]">
+            <option value="">{mode ? `All ${mode} maps` : "All maps"}</option>
+            {mapList.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </Select>
+        </div>
       </div>
       <div className="h-[130px] px-2 pb-2">
         {points.length < 2 ? <Empty className="h-full">Not enough weeks yet</Empty> : (
@@ -221,18 +228,28 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
             ))}
           </Section>
         )}
-        <Section title={mode?.scoring === "push" ? "Push" : mode?.scoring === "payload" ? "Attack & defense" : "Points"} sub={mode?.scoring === "control" || mode?.scoring === "flashpoint" ? "won / played" : undefined}>
+        <Section title={mode?.scoring === "push" ? "Push distance" : mode?.scoring === "payload" ? "Checkpoints" : "Points"} sub={mode?.scoring === "push" ? undefined : mode?.scoring === "payload" ? `taken or held / ${vs.length} played` : "won / played"}>
           {obj.length ? (
-            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${obj.length}, minmax(0, 1fr))` }}>
-              {obj.map((o) => (
-                <div key={o.label} title={o.label} className="flex h-[46px] flex-col justify-center rounded-lg border border-line px-2">
-                  <span className="truncate text-[11px] text-sub">{o.label}</span>
-                  <span className="flex items-baseline gap-1.5">
-                    {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="text-[14px] font-semibold">{o.value}</span>}
-                    <span className="truncate text-[11px] text-faint">{o.sub}</span>
-                  </span>
-                </div>
-              ))}
+            <div className="flex flex-col gap-1.5">
+              {[...new Set(obj.map((o) => o.group ?? ""))].map((grp) => {
+                const row = obj.filter((o) => (o.group ?? "") === grp);
+                return (
+                  <div key={grp} className={cx("grid items-center gap-1.5", grp ? "grid-cols-[56px_minmax(0,1fr)]" : "grid-cols-1")}>
+                    {grp && <span className="text-[12px] text-sub">{grp}</span>}
+                    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                      {row.map((o) => (
+                        <div key={o.label} title={`${grp ? `${grp} ` : ""}${o.label}`} className="flex h-[44px] flex-col justify-center rounded-lg border border-line px-2">
+                          <span className="truncate text-[11px] text-sub">{o.label}</span>
+                          <span className="flex items-baseline gap-1.5">
+                            {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="text-[14px] font-semibold">{o.value}</span>}
+                            <span className="truncate text-[11px] text-faint">{o.sub}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : <span className="text-[12px] text-faint">No scores entered</span>}
         </Section>

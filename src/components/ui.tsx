@@ -81,9 +81,17 @@ export function Seg<T extends string>({ value, options, onChange, className, siz
   );
 }
 
-export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
+/** Fixed widths act as a minimum: the box grows to fit the chosen option, so text is never cut. */
+export function Select({ className, children, style, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const full = /(^|\s)w-full/.test(className ?? "");
+  const m = full ? null : (className ?? "").match(/(^|\s)w-\[(\d+)px\]/);
+  const cls = m ? className!.replace(m[0], " ") : className;
   return (
-    <select className={cx("h-[34px] rounded-md border border-line bg-card pr-7 pl-2.5 text-[13px] text-fg", className)} {...p}>
+    <select
+      className={cx("h-[34px] shrink-0 rounded-md border border-line bg-card pr-7 pl-2.5 text-[13px] text-fg", !full && "[field-sizing:content]", cls)}
+      style={m ? { minWidth: Number(m[2]), ...style } : style}
+      {...p}
+    >
       {children}
     </select>
   );
@@ -256,4 +264,26 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
     return () => ro.disconnect();
   }, []);
   return [ref, w];
+}
+
+/** Text input with its copy button built in. */
+export function InputCopy({ value, onChange, placeholder, className, inputClassName, title = "Copy" }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; className?: string; inputClassName?: string; title?: string;
+}) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1200); return () => clearTimeout(t); }, [done]);
+  return (
+    <div className={cx("relative min-w-0", className)}>
+      <Input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cx("w-full pr-8", inputClassName)} />
+      <button
+        type="button"
+        title={title}
+        disabled={!value}
+        onClick={() => { void navigator.clipboard?.writeText(value.trim()); setDone(true); }}
+        className="absolute top-1/2 right-1 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-faint hover:bg-muted hover:text-fg disabled:opacity-30"
+      >
+        {done ? <Check size={13} className="text-good" /> : <CopyIcon size={13} />}
+      </button>
+    </div>
+  );
 }
