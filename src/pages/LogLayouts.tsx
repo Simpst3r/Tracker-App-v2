@@ -56,9 +56,8 @@ export function SeriesBlock({ s, sel, narrow, onClick }: { s: Series; sel: boole
           <span className="text-[14px] font-semibold">{fmtDate(s.date, false)}</span>
           <span className="text-[11px] text-sub">{weekday(s.date)}</span>
         </span>
-        <span className="w-[200px] shrink-0 truncate text-[14px] font-semibold">{s.opponent || <span className="font-normal text-faint">No opponent</span>}</span>
-        <TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} />
-        <span className="flex-1" />
+        <span className="flex w-[104px] shrink-0"><TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"}/></span>
+        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{s.opponent || <span className="font-normal text-faint">No opponent</span>}</span>
         {reviews > 0 && <span className="text-[12px] text-sub">{reviews} to review</span>}
         <SeriesResult s={s} />
       </div>
