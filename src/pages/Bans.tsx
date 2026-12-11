@@ -1,9 +1,10 @@
+import { Ban } from "lucide-react";
 import { useMemo } from "react";
 import { HeroCell, RoleIcon } from "../components/art";
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { FilterBar } from "../components/FilterBar";
-import { Card, CardHead, cx, PageHead, Pct, RecText, useTone } from "../components/ui";
+import { Card, CardHead, cx, PageHead, Pct, RecText, TopGroup, useTone } from "../components/ui";
 import { Fragment } from "react";
 import { applyFilter, byPct, byPctAsc, groupRec, views, type Rec } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -18,21 +19,26 @@ export function BansPage() {
       <PageHead title="Bans" />
       <FilterBar />
       <div className="grid min-h-0 flex-1 grid-cols-2 items-start gap-4">
-        <BanTable title="Us bans" sub="Best win % first" rows={ours} />
-        <BanTable title="Them bans" sub="Worst win % first" rows={theirs} />
+        <BanTable side="us" sub="Best win % first" rows={ours} />
+        <BanTable side="them" sub="Worst win % first" rows={theirs} />
       </div>
     </>
   );
 }
 
-function BanTable({ title, sub, rows }: { title: string; sub: string; rows: { hero: string; rec: Rec }[] }) {
+function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows: { hero: string; rec: Rec }[] }) {
   const tone = useTone();
   const { cfg } = useTeam();
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const groups = (["T", "D", "S"] as (Role | "")[]).concat("").map((role) => ({ role, rows: rows.filter((r) => (roleOf.get(r.hero) ?? "") === role) })).filter((g) => g.rows.length);
   return (
     <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
-      <CardHead title={title} sub={sub} />
+      {/* The tint says whose bans these are: blue = ours, orange = theirs. */}
+      <CardHead
+        title={<span className="flex items-center gap-1.5"><Ban size={15} />Bans</span>}
+        sub={sub}
+        className={cx("border-b", side === "us" ? "border-us-line bg-us-bg" : "border-them-line bg-them-bg")}
+      />
       <div className="scroll-y min-h-0">
         <table className="t">
           <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 120 }} /><col style={{ width: 80 }} /></colgroup>
@@ -49,6 +55,7 @@ function BanTable({ title, sub, rows }: { title: string; sub: string; rows: { he
                     </span>
                   </td>
                 </tr>
+                <TopGroup recs={g.rows.map((r) => r.rec)}>
                 {g.rows.map((r) => (
                   <tr key={r.hero} className={cx(tone(r.rec) === "faint" && "text-faint")}>
                     <td><HeroCell hero={r.hero} /></td>
@@ -57,6 +64,7 @@ function BanTable({ title, sub, rows }: { title: string; sub: string; rows: { he
                     <td className="n"><Pct rec={r.rec} /></td>
                   </tr>
                 ))}
+                </TopGroup>
               </Fragment>
             ))}
             {!rows.length && <tr><td colSpan={4} className="!h-20 text-center text-faint">No bans entered</td></tr>}

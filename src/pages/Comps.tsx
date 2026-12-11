@@ -4,7 +4,7 @@ import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { HeroPicker } from "../components/pickers";
-import { Button, Card, CardHead, cx, Empty, Input, PageHead, Pct, RecText, WLBar } from "../components/ui";
+import { Button, Card, CardHead, cx, Empty, Input, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
@@ -57,10 +57,10 @@ export function CompsPage() {
         <Card className="flex min-h-0 flex-col overflow-hidden">
           <CardHead title="Comps" sub="Match when all 5 start" right={<Button size="sm" onClick={() => newComp()}><Plus size={14} />New comp</Button>} />
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3">
-            {named.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}
+            <TopGroup recs={named.map((e) => e.rec)}>{named.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}</TopGroup>
             {!named.length && <Empty className="h-16">No named comps yet</Empty>}
             {other.length > 0 && <div className="mt-2 flex h-6 items-center px-1 text-[12px] font-medium text-sub">Other lineups · 2+ maps</div>}
-            {other.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}
+            <TopGroup recs={other.map((e) => e.rec)}>{other.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}</TopGroup>
           </div>
         </Card>
         <Card className="flex min-h-0 flex-col overflow-hidden">
@@ -142,8 +142,8 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
         </div>
         <AgainstHead title="Against" map={onMap} onClear={() => setMap(null)} />
         <div className="-mt-3 grid grid-cols-2 gap-4">
-          <Groups title="Vs Them lineups" rows={lineups} />
-          <Groups title="Vs Them trios · 2+ maps" rows={trios} />
+          <Groups title="Vs lineups" rows={lineups} />
+          <Groups title="Vs trios · 2+ maps" rows={trios} />
         </div>
       </div>
     </>
@@ -154,6 +154,7 @@ function Groups({ title, rows }: { title: string; rows: { heroes: string[]; rec:
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <span className="text-[12px] text-sub">{title}</span>
+      <TopGroup recs={rows.map((r) => r.rec)}>
       {rows.length ? rows.map((r) => (
         <div key={r.heroes.join()} className="grid h-10 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2 rounded-lg border border-line px-2.5">
           <span className="flex gap-1">{r.heroes.map((h) => <Portrait key={h} hero={h} size={24} />)}</span>
@@ -161,6 +162,7 @@ function Groups({ title, rows }: { title: string; rows: { heroes: string[]; rec:
           <Pct rec={r.rec} className="text-right" />
         </div>
       )) : <Empty className="h-12">None yet</Empty>}
+      </TopGroup>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Check, Copy as CopyIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone } from "../lib/stats";
 import { useStore } from "../lib/store";
@@ -146,17 +146,34 @@ export function Pct({ rec, className }: { rec: Rec; className?: string }) {
   return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
 }
 
-/** How much data a number rests on, as a smooth color: from DATA_LO played up to DATA_HI+.
- * Dark theme runs deep purple to white; light theme runs light violet to deep purple. */
-export const DATA_LO = 3, DATA_HI = 20;
-export function dataColor(n: number): React.CSSProperties {
-  const t = Math.min(1, Math.max(0, (n - DATA_LO) / (DATA_HI - DATA_LO)));
-  return { color: `color-mix(in oklab, var(--data-hi) ${Math.round(t * 100)}%, var(--data-lo))` };
-}
+/** Side tint: blue box = Us, orange box = Them. Used instead of the words. */
+export const TINT = { us: "border-us-line bg-us-bg", them: "border-them-line bg-them-bg" } as const;
 
-/** "16–8 (24)", colored by how many games it rests on. Color only, so nothing moves. */
+/* ---------- most-played highlight ----------
+ * In every list, the 2 records with the most games played get the same purple-to-white gradient
+ * on their text. Wrap a list in <TopGroup recs={...}> and every RecText inside checks itself. */
+const TopCtx = createContext<number>(Infinity);
+export const TOP_N = 2;
+/** Games-played cutoff for the top N of a list (ties at the cutoff are all highlighted). */
+export function topCut(ns: number[], n = TOP_N): number {
+  const sorted = ns.filter((x) => x > 0).sort((a, b) => b - a);
+  if (!sorted.length) return Infinity;
+  const cut = sorted[Math.min(n, sorted.length) - 1];
+  // When everything ties (e.g. every comp played once), nothing stands out, so highlight nothing.
+  if (sorted.length > n && sorted[sorted.length - 1] >= cut) return Infinity;
+  return cut;
+}
+export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children: ReactNode }) {
+  const cut = topCut(recs.map((r) => (typeof r === "number" ? r : r.n)));
+  return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
+}
+export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
+export const TOP_TEXT = "bg-[linear-gradient(90deg,var(--top-a),var(--top-b))] bg-clip-text text-transparent font-semibold";
+
+/** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
 export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  return <span className={cx("whitespace-nowrap", className)} style={dataColor(rec.n)}>{fmtRec(rec)}</span>;
+  const isTop = useIsTop()(rec.n);
+  return <span className={cx("whitespace-nowrap", isTop ? TOP_TEXT : "text-sub", className)} title={isTop ? "Most played in this list" : undefined}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {

@@ -4,13 +4,14 @@ import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View 
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Empty, Pct, RecText, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, Pct, RecText, TopGroup, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
   const { cfg } = useTeam();
   const tone = useTone();
   return (
+    <TopGroup recs={cfg.modes.map((m) => record(vs.filter((v) => v.mode === m.name)))}>
     <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cfg.modes.length}, minmax(0, 1fr))` }}>
       {cfg.modes.map((m) => {
         const list = vs.filter((v) => v.mode === m.name);
@@ -26,6 +27,7 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
               </div>
               <div className="flex justify-end"><RecText rec={rec} className="text-[11px]" /></div>
             </div>
+            <TopGroup recs={tiles.map((t) => t.rec)}>
             {tiles.map((t) => {
               const tn = tone(t.rec);
               const Tag = onPick ? "button" : "div";
@@ -47,11 +49,13 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
                 </Tag>
               );
             })}
+            </TopGroup>
             {!tiles.length && <span className="py-2 text-center text-[12px] text-faint">–</span>}
           </div>
         );
       })}
     </div>
+    </TopGroup>
   );
 }
 
@@ -63,7 +67,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
   const tone = useTone();
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const list: Item[] = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
-  if (!list.length) return <Empty>No Them heroes entered</Empty>;
+  if (!list.length) return <Empty>No enemy heroes entered</Empty>;
   const groups: { role: Role | ""; items: Item[] }[] = (["T", "D", "S"] as Role[]).map((role) => ({ role, items: list.filter((e) => roleOf.get(e.hero) === role) }));
   const other = list.filter((e) => !roleOf.has(e.hero));
   if (other.length) groups.push({ role: "", items: other });
@@ -76,7 +80,8 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
             {g.role ? ROLE_NAMES[g.role] : "Other"}
             <span className="font-normal text-faint">{g.items.length}</span>
           </span>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">
+          <TopGroup recs={g.items.map((e) => e.rec)}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
             {g.items.map((e) => (
               <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
                 <Portrait hero={e.hero} size={32} />
@@ -85,6 +90,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
               </div>
             ))}
           </div>
+          </TopGroup>
         </div>
       ))}
     </div>

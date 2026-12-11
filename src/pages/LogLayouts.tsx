@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { ModeIcon, useMapDef } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { ReplayCode, useScoring } from "../components/ScoreDetail";
+import { ReplayCode, ScoreText, useScoring } from "../components/ScoreDetail";
 import { cx, ResultChip, TagChip } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { gamesOf } from "../lib/entry";
@@ -81,7 +81,7 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
         <span className={cx("ml-auto shrink-0 text-[11px] font-semibold", g.result === "W" ? "text-good" : g.result === "L" ? "text-bad" : "text-sub")}>{g.result || "–"}</span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-[11px] text-sub">{score || "–"}</span>
+        <span className="min-w-0 flex-1 truncate text-[11px] text-sub"><ScoreText g={g} scoring={scoring} /></span>
         {!narrow && g.replay && <ReplayCode code={g.replay} className="!h-[18px] !px-1 !text-[10px]" />}
       </span>
     </div>

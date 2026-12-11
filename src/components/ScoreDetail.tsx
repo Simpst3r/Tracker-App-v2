@@ -1,6 +1,6 @@
 import { Ban, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { payloadSummary } from "../lib/score";
+import { scoreShort } from "../lib/score";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES, type Attack, type Game, type Scoring } from "../lib/types";
 import { Portrait, RoleIcon } from "./art";
@@ -28,23 +28,23 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
     );
   }
   if (scoring === "push") {
-    const side = (label: string, m: number | null, full: boolean, win: boolean) => (
-      <div className="flex h-[46px] flex-col justify-center rounded-lg border border-line px-3">
-        <span className="text-[11px] text-sub">{label} pushed</span>
-        <span className={cx("text-[15px] font-semibold", win ? "text-good" : "text-fg")}>{full ? "Full push" : m === null ? "–" : `${m}m`}</span>
+    // Only our distance is colored: green when we won the map, red when we lost.
+    const ours = g.result === "W" ? "text-good" : g.result === "L" ? "text-bad" : "text-fg";
+    const box = (side: "us" | "them", m: number | null, full: boolean) => (
+      <div className={cx("flex h-[40px] items-center rounded-lg border px-3", side === "us" ? "border-us-line bg-us-bg" : "border-them-line bg-them-bg")}
+        title={side === "us" ? "Our push" : "Their push"}>
+        <span className={cx("text-[15px] font-semibold", side === "us" ? ours : "text-fg2")}>{full ? "Full push" : m === null ? "–" : `${m}m`}</span>
       </div>
     );
-    const us = g.pushUsFull ? Infinity : g.pushUs ?? -1, them = g.pushThemFull ? Infinity : g.pushThem ?? -1;
     return (
       <div className="grid grid-cols-2 gap-1.5">
-        {side("We", g.pushUs, g.pushUsFull, us > them)}
-        {side("They", g.pushThem, g.pushThemFull, them > us)}
+        {box("us", g.pushUs, g.pushUsFull)}
+        {box("them", g.pushThem, g.pushThemFull)}
       </div>
     );
   }
-  const sum = payloadSummary(g);
-  const side = (a: Attack, on: string) => (
-    <span className="flex min-w-0 items-center gap-2">
+  const side = (a: Attack, on: string, which: "us" | "them") => (
+    <span className={cx("flex h-[30px] min-w-0 items-center gap-2 rounded-lg border px-1.5", which === "us" ? "border-us-line bg-us-bg" : "border-them-line bg-them-bg")}>
       <span className="flex shrink-0 gap-1">{["A", "B", "C"].map((c, i) => <span key={c} className={cx(CHIP, a.caps > i ? on : OFF)}>{c}</span>)}</span>
       <span className="truncate text-[12px] text-fg2">
         {a.caps >= 3 ? (a.time ? `Full, ${a.time} left` : "Full")
@@ -56,19 +56,13 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
   const rounds = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
   return (
     <div className="flex flex-col gap-1">
-      <div className="grid h-5 grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 text-[11px] text-sub">
-        <span />
-        <span>Us</span>
-        <span>Them</span>
-      </div>
       {rounds.map((r, i) => (
-        <div key={i} className="grid h-[28px] grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3">
+        <div key={i} className="grid grid-cols-[30px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-1.5">
           <span className="text-[11px] font-medium text-sub">{i ? `OT${rounds.length > 2 ? i : ""}` : "R1"}</span>
-          {side(r.us, GOOD)}
-          {side(r.them, BAD)}
+          {side(r.us, GOOD, "us")}
+          {side(r.them, BAD, "them")}
         </div>
       ))}
-      {sum.res && <span className={cx("text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.text}</span>}
     </div>
   );
 }
@@ -79,7 +73,7 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
 export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
   const { data } = useTeam();
   const roleOf = new Map(data.players.map((p) => [p.name, p.role]));
-  const cols = "grid grid-cols-[34px_repeat(5,minmax(0,1fr))_30px] items-center gap-x-2 px-2";
+  const cols = "grid grid-cols-[repeat(5,minmax(0,1fr))_30px] items-center gap-x-2 px-2";
   const heroes = (list: string[]) => (
     <span className="flex min-w-0 items-center gap-0.5" title={list.length > 1 ? `Swapped: ${list.join(" › ")}` : list[0]}>
       {list.length ? list.map((h, k) => (
@@ -97,20 +91,15 @@ export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
     cols, "rounded-lg py-1.5",
     tint ? (side === "us" ? "border border-us-line bg-us-bg" : "border border-them-line bg-them-bg") : "border border-transparent",
   );
-  const label = (side: "us" | "them", text: string) => (
-    <span className={cx("text-[12px] font-medium", tint ? (side === "us" ? "text-us" : "text-them") : "text-sub")}>{text}</span>
-  );
   return (
     <div className="flex flex-col gap-1">
       <div className={cx(cols, "border border-transparent")}>
-        <span />
         {SLOT_ROLES.map((r, i) => (
           <span key={i} className="flex w-[26px] justify-center"><RoleIcon role={r} size={13} className="opacity-70" /></span>
         ))}
         <span className="flex w-[26px] justify-center text-sub" title="Ban"><Ban size={13} /></span>
       </div>
       <div className={row("us")}>
-        {label("us", "Us")}
         {g.ours.map((s, i) => (
           <span key={i} className="flex min-w-0 flex-col gap-0.5">
             {heroes(s.heroes)}
@@ -123,7 +112,6 @@ export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
         <span className="self-start">{ban(g.ourBan)}</span>
       </div>
       <div className={row("them")}>
-        {label("them", "Them")}
         {g.theirs.map((s, i) => <span key={i}>{heroes(s.heroes)}</span>)}
         {ban(g.theirBan)}
       </div>
@@ -152,6 +140,16 @@ export function ReplayCode({ code, className, onArt }: { code: string; className
       {code}
     </button>
   );
+}
+
+/** Short score text. On Push only our distance is colored: green if we won the map, red if we lost. */
+export function ScoreText({ g, scoring, onArt }: { g: Game; scoring: Scoring; onArt?: boolean }) {
+  const text = scoreShort(g, scoring);
+  if (!text) return <>–</>;
+  if (scoring !== "push") return <>{text}</>;
+  const [us, them] = text.split(" vs ");
+  const tone = g.result === "W" ? (onArt ? "text-[#4ade80]" : "text-good") : g.result === "L" ? (onArt ? "text-[#f87171]" : "text-bad") : "";
+  return <><span className={cx("font-semibold", tone)}>{us}</span> vs {them}</>;
 }
 
 /** Scoring type of a map, by its mode. */

@@ -2,7 +2,7 @@ import { Ban, CalendarDays, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
-import { Button, cx, Input, InputCopy, Kbd, Label, Seg, Select } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
 import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
@@ -319,9 +319,9 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
     );
   }
   if (scoring === "push") {
-    const side = (label: string, m: number | null, full: boolean, setM: (v: number | null) => void, setFull: (b: boolean) => void, on: string) => (
-      <div className="flex flex-col gap-1.5">
-        <Label>{label} (m)</Label>
+    const side = (label: "Us" | "Them", m: number | null, full: boolean, setM: (v: number | null) => void, setFull: (b: boolean) => void, on: string) => (
+      <div className={cx("flex flex-col gap-1.5 rounded-lg border p-2.5", label === "Us" ? TINT.us : TINT.them)}>
+        <Label>Meters</Label>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input type="number" step="0.1" min="0" value={full ? "" : m ?? ""} disabled={full} placeholder={full ? "Full push" : "0.0"} onChange={(e) => setM(numOrNull(e.target.value))} />
           <button
@@ -342,9 +342,8 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
     );
   }
   const sum = payloadSummary(g);
-  const attack = (label: string, a: Attack, set: (fn: (a: Attack) => void) => void, on: string) => (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-2.5">
-      <span className="text-[12px] font-medium text-sub">{label}</span>
+  const attack = (label: "Us" | "Them", a: Attack, set: (fn: (a: Attack) => void) => void, on: string) => (
+    <div className={cx("flex flex-col gap-2 rounded-lg border p-2.5", label === "Us" ? TINT.us : TINT.them)}>
       <div className="flex items-center gap-2">
         <span className="w-[64px] shrink-0 text-[12px] text-sub">Captured</span>
         <div className="flex gap-1">
@@ -411,8 +410,7 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>{side === "ours" ? "Us" : "Them"}</Label>
+    <div className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
       {SLOT_ROLES.map((role: Role, i) => {
         const s = slots[i];
         const roster = data.players.filter((p) => p.active || p.name === s.player);
@@ -476,11 +474,11 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
   );
 }
 
-function BanSlot({ label, hero, onPick }: { label: string; hero: string; onPick: (h: string) => void }) {
+function BanSlot({ label, hero, onPick }: { label: "Us" | "Them"; hero: string; onPick: (h: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative flex items-center gap-2">
-      <Label className="flex shrink-0 items-center gap-1"><Ban size={13} />{label}</Label>
+    <div className={cx("relative flex items-center gap-2 rounded-lg border py-1 pr-1 pl-2", label === "Us" ? TINT.us : TINT.them)}>
+      <Ban size={14} className="shrink-0 text-sub" />
       {hero ? (
         <button type="button" title={hero} onClick={() => setOpen(true)} className="rounded-md"><Portrait hero={hero} size={30} /></button>
       ) : (

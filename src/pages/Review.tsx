@@ -114,10 +114,7 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
             <option>High</option><option>Medium</option><option>Low</option>
           </Select>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>{scoring === "payload" ? "Checkpoints" : scoring === "push" ? "Push distance" : scoring === "control" ? "Rounds" : "Points"}</Label>
-          <ScoreDetail g={g} scoring={scoring} />
-        </div>
+        <ScoreDetail g={g} scoring={scoring} />
         <LineupDetail g={g} />
         <div className="flex h-[34px] items-center">
           <ReplayCode code={g.replay} className="!h-[30px] !gap-1.5 !px-2.5 !text-[14px] !font-semibold" />

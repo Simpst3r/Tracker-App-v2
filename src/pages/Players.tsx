@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Portrait, RoleIcon } from "../components/art";
 import { AgainstHead, MatchupGrid, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
-import { Card, CardHead, cx, Empty, PageHead, Pct, RecText, WLBar } from "../components/ui";
+import { Card, CardHead, cx, Empty, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, groupRec, playerHeroes, record, views } from "../lib/stats";
 import { useTeam } from "../lib/store";
 
@@ -52,6 +52,7 @@ export function PlayersPage() {
               <span className="flex-1 font-medium">All heroes</span>
               <span className="flex flex-col items-end"><Pct rec={record(mine)} /><RecText rec={record(mine)} className="text-[11px]" /></span>
             </button>
+            <TopGroup recs={heroes.map((h) => h.rec)}>
             {heroes.map((h) => (
               <button
                 key={h.hero}
@@ -72,6 +73,7 @@ export function PlayersPage() {
                 </span>
               </button>
             ))}
+            </TopGroup>
           </div>
         </Card>
         <Card className="flex min-h-0 flex-col overflow-hidden">
@@ -88,7 +90,7 @@ export function PlayersPage() {
               <ModeBoard vs={focus} sel={onMap} onPick={setMap} />
             </div>
             <div className="flex flex-col gap-2">
-              <AgainstHead title="Vs Them heroes · best first" map={onMap} onClear={() => setMap(null)} />
+              <AgainstHead title="Vs heroes · best first" map={onMap} onClear={() => setMap(null)} />
               <MatchupGrid vs={against} />
             </div>
           </div>

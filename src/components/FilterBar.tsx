@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTeam } from "../lib/store";
-import { cx, DATA_HI, DATA_LO, dataColor, Input, Select } from "./ui";
+import { cx, Input, Select, TOP_TEXT } from "./ui";
 
 export function FilterBar({ showWorth = false, showType = true }: { showWorth?: boolean; showType?: boolean }) {
   const { cfg, data, filter: f, setFilter } = useTeam();
@@ -61,11 +61,8 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
             <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-bad text-[9px] font-bold text-white">!</span>Worth a look
           </span>
         )}
-        <span className="flex items-center gap-2 text-sub" title="How much data a tile is based on">
-          <span style={dataColor(DATA_LO)}>{DATA_LO}</span>
-          <span className="h-[6px] w-12 rounded-full" style={{ background: "linear-gradient(to right, var(--data-lo), var(--data-hi))", boxShadow: "inset 0 0 0 1px var(--line)" }} />
-          <span style={dataColor(DATA_HI)}>{DATA_HI}+</span>
-          <span className="text-faint">played</span>
+        <span className="flex items-center gap-1.5 text-sub" title="In each list, the 2 records with the most games played">
+          <span className={TOP_TEXT}>12–4 (16)</span>Most played
         </span>
         <span className="text-faint">Faded = under {L.minGames}</span>
       </div>

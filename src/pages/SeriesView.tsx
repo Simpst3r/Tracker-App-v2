@@ -2,7 +2,7 @@ import { Pencil, X } from "lucide-react";
 import { MapBanner, ModeIcon, useMapDef } from "../components/art";
 import { ReviewFlag } from "../components/ReviewFlag";
 import { fmtDate } from "../components/pickers";
-import { LineupDetail, ReplayCode, ScoreDetail, useScoring } from "../components/ScoreDetail";
+import { LineupDetail, ReplayCode, ScoreDetail, ScoreText, useScoring } from "../components/ScoreDetail";
 import { Button, ResultChip, TagChip } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { scoreShort as scoreLine } from "../lib/score";
@@ -51,7 +51,7 @@ function MapCard({ g, i }: { g: Game; i: number }) {
           {def && <ModeIcon mode={def.mode} size={18} solid />}
           <span className="truncate text-[14px] font-semibold">{g.map || "No map"}</span>
           <span className="ml-auto flex items-center gap-2">
-            {score && <span className="truncate text-[12px] opacity-90">{score}</span>}
+            {score && <span className="truncate text-[12px]"><ScoreText g={g} scoring={scoring} onArt /></span>}
             <ReplayCode code={g.replay} onArt className="!h-[28px] !gap-1.5 !px-2 !text-[13px]" />
             <ResultChip res={g.result} text={g.result ? { W: "Win", L: "Loss", D: "Draw" }[g.result] : "–"} />
           </span>

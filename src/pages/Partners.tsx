@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, RecText, ResultChip, TopGroup, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -50,9 +50,10 @@ export function PartnersPage() {
         <Card className="flex max-h-full min-h-0 flex-1 flex-col self-start overflow-hidden">
           <div ref={listRef} className="scroll-y min-h-0">
             <table className="t">
-              <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: wide ? "28%" : 0 }} /></colgroup>
+              <colgroup><col style={{ width: 220 }} /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col /></colgroup>
               <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{wide ? "Note" : ""}</th></tr></thead>
               <tbody>
+                <TopGroup recs={rows.map((p) => stats.get(p.name.toLowerCase())?.maps.n ?? 0)}>
                 {rows.map((p) => {
                   const st = stats.get(p.name.toLowerCase());
                   return (
@@ -72,6 +73,7 @@ export function PartnersPage() {
                     </tr>
                   );
                 })}
+                </TopGroup>
                 {!rows.length && <tr><td colSpan={7} className="!h-24 text-center text-faint">No scrim partners yet</td></tr>}
               </tbody>
             </table>
