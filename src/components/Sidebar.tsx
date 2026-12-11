@@ -1,4 +1,4 @@
-import { Ban, Check, ChevronsLeft, ChevronsRight, Handshake, List, Map as MapIcon, Swords, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
+import { Ban, Check, ChevronsLeft, ChevronsRight, ClipboardList, List, Map as MapIcon, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store";
 import { initials } from "./art";
@@ -7,12 +7,12 @@ import { Button, cx, Input, Popover } from "./ui";
 export type Page = "log" | "maps" | "players" | "comps" | "bans" | "partners" | "review" | "settings";
 
 const NAV: { id: Page; label: string; icon: typeof List }[] = [
-  { id: "log", label: "Match log", icon: Swords },
+  { id: "log", label: "Match log", icon: ClipboardList },
   { id: "maps", label: "Maps & Modes", icon: MapIcon },
   { id: "players", label: "Player heroes", icon: User },
   { id: "comps", label: "Team comps", icon: Users },
   { id: "bans", label: "Bans", icon: Ban },
-  { id: "partners", label: "Scrim partners", icon: Handshake },
+  { id: "partners", label: "Scrim partners", icon: Phone },
   { id: "review", label: "Review queue", icon: PlayCircle },
   { id: "settings", label: "Settings", icon: SlidersHorizontal },
 ];
