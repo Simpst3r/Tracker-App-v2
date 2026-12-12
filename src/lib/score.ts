@@ -99,6 +99,9 @@ export const canDraw = (scoring: Scoring) => scoring === "payload" || scoring ==
 /** Joins our part and theirs in short scores. */
 export const SEP = " · ";
 
+/** One attack in a few characters: "Full 0:49", "B+12", "A−33" (33m short of A), "0". */
+export const reachShort = (a: Attack) => (a.caps >= 3 ? `Full${a.time ? ` ${a.time}` : ""}` : a.caps === 0 ? (a.meters ? `A−${a.meters}` : "0") : `${"ABC"[a.caps - 1]}${a.meters ? `+${a.meters}` : ""}`);
+
 /** Shortest score text, for map tiles in the log. */
 export function scoreShort(g: Game, scoring: Scoring): string {
   if (scoring === "control" || scoring === "flashpoint") return scoreLine(g, scoring);
@@ -110,6 +113,5 @@ export function scoreShort(g: Game, scoring: Scoring): string {
   if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null) return "";
   const last = g.ot?.length ? g.ot[g.ot.length - 1] : { us: g.us, them: g.them };
   // Tight on purpose so log tiles never cut it off: "Full 0:49 · A−33", "B+12 · A".
-  const r = (a: Attack) => (a.caps >= 3 ? `Full${a.time ? ` ${a.time}` : ""}` : a.caps === 0 ? (a.meters ? `A−${a.meters}` : "0") : `${"ABC"[a.caps - 1]}${a.meters ? `+${a.meters}` : ""}`);
-  return `${g.ot?.length ? "OT " : ""}${r(last.us)}${SEP}${r(last.them)}`;
+  return `${g.ot?.length ? "OT " : ""}${reachShort(last.us)}${SEP}${reachShort(last.them)}`;
 }

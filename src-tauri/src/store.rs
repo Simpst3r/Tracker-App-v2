@@ -1,13 +1,16 @@
 //! One .xlsx per team profile, plus dated backups under `Backups/<team>/`.
 
 use calamine::{open_workbook_auto, Data, Reader};
-use rust_xlsxwriter::{Format, Workbook};
+use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Workbook, Worksheet};
+use std::collections::HashMap;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// Sheet name -> rows (first row = headers). Key order is kept.
+/// Sheet name -> rows (first row = headers), or a styled read-only view
+/// (`{"view": true, rows, fmt, styles, widths, merges, freeze}`). Key order is kept.
+/// When a book has views, the plain data sheets are written hidden.
 pub type Book = Map<String, Value>;
 
 #[derive(Serialize)]
@@ -112,34 +115,144 @@ pub fn load(root: &Path, file: &str) -> Result<Book, String> {
     Ok(book)
 }
 
+fn write_value(ws: &mut Worksheet, r: u32, c: u16, v: &Value, f: Option<&Format>) -> Result<(), String> {
+    let res = match (v, f) {
+        (Value::Null, Some(f)) => ws.write_blank(r, c, f).map(|_| ()),
+        (Value::Null, None) => Ok(()),
+        (Value::Bool(b), _) => {
+            let s = if *b { "Yes" } else { "No" };
+            match f { Some(f) => ws.write_string_with_format(r, c, s, f), None => ws.write_string(r, c, s) }.map(|_| ())
+        }
+        (Value::Number(n), Some(f)) => ws.write_number_with_format(r, c, n.as_f64().unwrap_or(0.0), f).map(|_| ()),
+        (Value::Number(n), None) => ws.write_number(r, c, n.as_f64().unwrap_or(0.0)).map(|_| ()),
+        (Value::String(s), Some(f)) => ws.write_string_with_format(r, c, s, f).map(|_| ()),
+        (Value::String(s), None) => ws.write_string(r, c, s).map(|_| ()),
+        (other, Some(f)) => ws.write_string_with_format(r, c, other.to_string(), f).map(|_| ()),
+        (other, None) => ws.write_string(r, c, other.to_string()).map(|_| ()),
+    };
+    res.map_err(|e| e.to_string())
+}
+
+fn hex(v: &Value) -> Option<Color> {
+    let s = v.as_str()?.trim_start_matches('#');
+    u32::from_str_radix(s, 16).ok().filter(|_| s.len() == 6).map(Color::RGB)
+}
+
+/// Style spec from the app: b, i, color, fill, align, indent, size, border (thin, color), top (medium top line, color), num, wrap.
+fn style(spec: &Value) -> Format {
+    let mut f = Format::new().set_align(FormatAlign::VerticalCenter);
+    let get = |k: &str| spec.get(k).cloned().unwrap_or(Value::Null);
+    if get("b").as_bool() == Some(true) { f = f.set_bold(); }
+    if get("i").as_bool() == Some(true) { f = f.set_italic(); }
+    if let Some(c) = hex(&get("color")) { f = f.set_font_color(c); }
+    if let Some(c) = hex(&get("fill")) { f = f.set_background_color(c); }
+    match get("align").as_str() {
+        Some("center") => f = f.set_align(FormatAlign::Center),
+        Some("right") => f = f.set_align(FormatAlign::Right),
+        Some("left") => f = f.set_align(FormatAlign::Left),
+        _ => {}
+    }
+    if let Some(n) = get("indent").as_u64() { f = f.set_indent(n.min(15) as u8); }
+    if let Some(n) = get("size").as_f64() { f = f.set_font_size(n); }
+    if let Some(c) = hex(&get("border")) { f = f.set_border(FormatBorder::Thin).set_border_color(c); }
+    if let Some(c) = hex(&get("top")) { f = f.set_border_top(FormatBorder::Medium).set_border_top_color(c); }
+    if let Some(n) = get("num").as_str() { f = f.set_num_format(n); }
+    if get("wrap").as_bool() == Some(true) { f = f.set_text_wrap(); }
+    f
+}
+
+fn write_view(ws: &mut Worksheet, view: &Map<String, Value>) -> Result<(), String> {
+    let empty = vec![];
+    let arr = |k: &str| view.get(k).and_then(|v| v.as_array()).unwrap_or(&empty);
+    let mut formats: HashMap<String, Format> = HashMap::new();
+    if let Some(styles) = view.get("styles").and_then(|v| v.as_object()) {
+        for (k, spec) in styles {
+            formats.insert(k.clone(), style(spec));
+        }
+    }
+    let rows = arr("rows");
+    let fmt = arr("fmt");
+    let fmt_at = |r: usize, c: usize| -> Option<&Format> {
+        fmt.get(r)?.as_array()?.get(c)?.as_str().and_then(|k| formats.get(k))
+    };
+    for (c, w) in arr("widths").iter().enumerate() {
+        if let Some(w) = w.as_f64() {
+            ws.set_column_width(c as u16, w).map_err(|e| e.to_string())?;
+        }
+    }
+    for (r, row) in rows.iter().enumerate() {
+        for (c, v) in row.as_array().unwrap_or(&empty).iter().enumerate() {
+            write_value(ws, r as u32, c as u16, v, fmt_at(r, c))?;
+        }
+    }
+    if let Some(h) = view.get("heights").and_then(|v| v.as_object()) {
+        for (r, px) in h {
+            if let (Ok(r), Some(px)) = (r.parse::<u32>(), px.as_f64()) {
+                ws.set_row_height(r, px).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    for m in arr("merges") {
+        let n: Vec<u64> = m.as_array().unwrap_or(&empty).iter().filter_map(|x| x.as_u64()).collect();
+        if n.len() != 4 || (n[0] == n[2] && n[1] == n[3]) {
+            continue;
+        }
+        let (r1, c1, r2, c2) = (n[0] as u32, n[1] as u16, n[2] as u32, n[3] as u16);
+        let text = rows.get(r1 as usize).and_then(|r| r.get(c1 as usize)).and_then(|v| v.as_str()).unwrap_or("");
+        let f = fmt_at(r1 as usize, c1 as usize).cloned().unwrap_or_default();
+        ws.merge_range(r1, c1, r2, c2, text, &f).map_err(|e| e.to_string())?;
+    }
+    let freeze = arr("freeze");
+    if freeze.len() == 2 {
+        let (r, c) = (freeze[0].as_u64().unwrap_or(0) as u32, freeze[1].as_u64().unwrap_or(0) as u16);
+        ws.set_freeze_panes(r, c).map_err(|e| e.to_string())?;
+    }
+    if let Some(c) = view.get("tab").and_then(hex) {
+        ws.set_tab_color(c);
+    }
+    ws.set_screen_gridlines(false);
+    ws.set_landscape();
+    ws.set_print_fit_to_pages(1, 0);
+    Ok(())
+}
+
+
+fn is_view(v: &Value) -> bool {
+    v.get("view").and_then(|x| x.as_bool()) == Some(true)
+}
+
 fn write_book(path: &Path, book: &Book) -> Result<(), String> {
     let mut wb = Workbook::new();
     let head = Format::new().set_bold();
-    for (name, rows) in book {
+    let has_views = book.values().any(is_view);
+    let mut first_view = true;
+    for (name, sheet) in book {
         let ws = wb.add_worksheet();
         ws.set_name(name).map_err(|e| e.to_string())?;
-        let rows = rows.as_array().cloned().unwrap_or_default();
+        if let Some(view) = sheet.as_object().filter(|_| is_view(sheet)) {
+            write_view(ws, view)?;
+            if first_view {
+                ws.set_active(true);
+                first_view = false;
+            }
+            continue;
+        }
+        let rows = sheet.as_array().cloned().unwrap_or_default();
         let mut width = 0u16;
         for (r, row) in rows.iter().enumerate() {
             let cells = row.as_array().cloned().unwrap_or_default();
             width = width.max(cells.len() as u16);
             for (c, v) in cells.iter().enumerate() {
-                let (r, c) = (r as u32, c as u16);
-                let res = match v {
-                    Value::Null => continue,
-                    Value::Bool(b) => ws.write_string(r, c, if *b { "Yes" } else { "No" }).map(|_| ()),
-                    Value::Number(n) => ws.write_number(r, c, n.as_f64().unwrap_or(0.0)).map(|_| ()),
-                    Value::String(s) if r == 0 => ws.write_string_with_format(r, c, s, &head).map(|_| ()),
-                    Value::String(s) => ws.write_string(r, c, s).map(|_| ()),
-                    other => ws.write_string(r, c, other.to_string()).map(|_| ()),
-                };
-                res.map_err(|e| e.to_string())?;
+                write_value(ws, r as u32, c as u16, v, if r == 0 && v.is_string() { Some(&head) } else { None })?;
             }
         }
         if !rows.is_empty() && width > 0 {
             ws.set_freeze_panes(1, 0).map_err(|e| e.to_string())?;
             ws.autofilter(0, 0, (rows.len() - 1) as u32, width - 1).map_err(|e| e.to_string())?;
             ws.autofit();
+        }
+        if has_views {
+            ws.set_hidden(true);
         }
     }
     let tmp = path.with_file_name(format!(".{}.tmp", path.file_name().unwrap_or_default().to_string_lossy()));
@@ -265,6 +378,31 @@ mod tests {
         let profiles = list_profiles(dir.path()).unwrap();
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].name, "Team A");
+    }
+
+    #[test]
+    fn views_are_styled_and_data_sheets_hidden_but_still_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut b = Book::new();
+        b.insert("Map stats".into(), json!({
+            "view": true,
+            "rows": [["Title", null, null], ["Mode", "Win %", "Played"], ["Control", 0.5, 4]],
+            "fmt": [["title", "title", "title"], ["head", "head", "head"], ["band", "pct", null]],
+            "styles": {"title": {"b": true, "size": 14, "fill": "#18181b", "color": "#ffffff"},
+                       "head": {"b": true, "border": "#d4d4d8"}, "band": {"fill": "#7c3aed", "indent": 1},
+                       "pct": {"num": "0%", "align": "center", "top": "#000000"}},
+            "widths": [24, 8, 8], "merges": [[0, 0, 0, 2]], "freeze": [2, 1], "heights": {"0": 28}, "tab": "#7c3aed"
+        }));
+        b.extend(book());
+        save(dir.path(), "V.xlsx", &b, 5).unwrap();
+        let back = load(dir.path(), "V.xlsx").unwrap();
+        assert_eq!(back["Map stats"][2][1].as_f64(), Some(0.5));
+        assert_eq!(back["Series"][2][2], json!("Match"));
+        let mut wb = calamine::open_workbook_auto(dir.path().join("V.xlsx")).unwrap();
+        let vis: Vec<_> = wb.sheets_metadata().iter().map(|m| (m.name.clone(), m.visible == calamine::SheetVisible::Visible)).collect();
+        assert_eq!(vis[0], ("Map stats".to_string(), true));
+        assert!(vis[1..].iter().all(|(_, v)| !v));
+        let _ = wb.worksheet_range("Series").unwrap();
     }
 
     #[test]

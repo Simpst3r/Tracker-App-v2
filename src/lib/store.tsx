@@ -4,6 +4,7 @@ import { defaultConfig } from "./defaults";
 import { defaultFilter, type Filter } from "./stats";
 import type { Config, TeamData } from "./types";
 import { fromWorkbook, toWorkbook } from "./workbook";
+import { sheetViews } from "./sheetViews";
 
 export type SaveState = { kind: "idle" | "saving" | "saved" | "error"; message?: string; at?: number; backupAt?: number };
 
@@ -75,7 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const writeNow = useCallback(async (f: string, d: TeamData) => {
     setSave((s) => ({ ...s, kind: "saving" }));
     try {
-      const backup = await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept);
+      const backup = await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept, sheetViews(d, cfgRef.current));
       dirty.current = false;
       setSave((s) => ({ kind: "saved", at: Date.now(), backupAt: backup ? Date.now() : s.backupAt }));
     } catch (e) {
@@ -134,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       d = { ...s.data, teamName: name };
       if (cfgRef.current.patches.length === 0) setCfg((c) => ({ ...c, patches: s.patches }));
     }
-    await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept);
+    await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept, sheetViews(d, cfgRef.current));
     await refreshProfiles();
     await openProfile(f);
   }, [modeOf, openProfile, refreshProfiles, setCfg]);

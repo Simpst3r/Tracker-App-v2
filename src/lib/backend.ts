@@ -2,6 +2,7 @@
    In a plain browser (dev preview) it falls back to localStorage. */
 import { invoke } from "@tauri-apps/api/core";
 import type { Workbook } from "./workbook";
+import type { ViewSheet } from "./sheetViews";
 
 export interface ProfileInfo { name: string; file: string; modified: number }
 export interface BackupInfo { file: string; name: string; modified: number; bytes: number }
@@ -30,8 +31,9 @@ export async function loadProfile(file: string): Promise<Workbook> {
 }
 
 /** Writes the workbook. Returns the backup file name when a dated backup was made. */
-export async function saveProfile(file: string, workbook: Workbook, keep: number): Promise<string | null> {
-  if (isDesktop) return invoke<string | null>("save_profile", { file, workbook, keep });
+/** Styled view sheets (read-only, rebuilt each save) go first; the browser preview keeps only the data. */
+export async function saveProfile(file: string, workbook: Workbook, keep: number, styled: Record<string, ViewSheet> = {}): Promise<string | null> {
+  if (isDesktop) return invoke<string | null>("save_profile", { file, workbook: { ...styled, ...workbook }, keep });
   ls.set(`tt:wb:${file}`, workbook);
   const list = ls.get<ProfileInfo[]>("tt:profiles", []);
   const name = file.replace(/\.xlsx$/i, "");
