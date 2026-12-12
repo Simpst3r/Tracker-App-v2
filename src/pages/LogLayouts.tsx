@@ -75,7 +75,7 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
   const art = useTileArt(g.map);
   return (
     <div style={art.style} className={cx("relative flex h-[46px] min-w-0 flex-col justify-center gap-0.5 overflow-hidden rounded-md border border-line bg-card pr-1.5", narrow ? "pl-2" : "pl-2.5", art.className)} title={`${g.map} · ${g.result || "–"}${score ? ` · ${score}` : ""}`}>
-      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: BAR[g.result] ?? "var(--line)" }} />
+      <span className={cx("absolute inset-y-0 left-0", art.on ? "w-[5px]" : "w-[3px]")} style={{ background: BAR[g.result] ?? "var(--line)" }} />
       <span className="flex min-w-0 items-center gap-1.5">
         {def && !narrow && <ModeIcon mode={def.mode} size={15} solid />}
         <span className="truncate text-[12px] font-medium">{g.map ? (narrow ? shortMap(g.map, def) : g.map) : "No map"}</span>

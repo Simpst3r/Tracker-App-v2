@@ -118,11 +118,17 @@
 
 /* Text on map art: light inks and bright result colors so everything reads on the dark art overlay. */
 .on-art {
-  --fg: #fafafa; --fg2: #e4e4e7; --sub: rgba(255,255,255,.72); --faint: rgba(255,255,255,.5);
+  --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.85); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
-  --top-a: #c084fc; --top-b: #faf5ff;
+  --top-a: #d8b4fe; --top-b: #fff;
+  /* Result borders read clearly over art: full-strength colors, 2px. */
+  --tile-good-line: #22c55e; --tile-mid-line: #eab308; --tile-bad-line: #ef4444; --line: rgba(255,255,255,.22);
+  border-width: 2px;
   color: var(--fg);
+  text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6);
 }
+/* The most-played gradient is clipped text, which a text-shadow would cover: use a drop-shadow instead. */
+.on-art .bg-clip-text { text-shadow: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.9)); }
 
 @layer base {
 html, body, #root {

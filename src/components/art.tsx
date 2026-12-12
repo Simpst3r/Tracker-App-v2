@@ -41,7 +41,7 @@ function tileArt(art?: string): { style?: React.CSSProperties; className: string
   return {
     on: true,
     className: "on-art",
-    style: { background: `linear-gradient(90deg, rgba(9,9,11,.9), rgba(9,9,11,.5)), url(${art}) center/cover` },
+    style: { background: `linear-gradient(90deg, rgba(9,9,11,.92), rgba(9,9,11,.62)), url(${art}) center/cover` },
   };
 }
 
