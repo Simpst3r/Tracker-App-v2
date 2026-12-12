@@ -61,9 +61,7 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
             <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-bad text-[9px] font-bold text-white">!</span>Worth a look
           </span>
         )}
-        <span className="flex items-center gap-1.5 text-sub" title="In each list, the 2 records with the most games played">
-          <span className={TOP_TEXT}>12–4 (16)</span>Most played
-        </span>
+        <span className={TOP_TEXT} title="In each list, the 2 records with the most games played">Most played</span>
         <span className="text-faint">Faded = under {L.minGames}</span>
       </div>
     </div>
