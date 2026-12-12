@@ -93,19 +93,18 @@ function topBan(vs: View[], pick: (g: Game) => string): Cell {
   return best ? `${best[0]} (${best[1]})` : null;
 }
 
-const recText = (r: Rec) => (r.n ? fmtWL(r) : null);
+const wl = (r: Rec) => fmtWL(r).replace(/–/g, "-");
+const recText = (r: Rec) => (r.n ? wl(r) : null);
 
 function title(b: Builder, team: string, what: string) {
-  b.line(`${team || "Team"} · ${what}`, { b: true, size: 14, color: WHITE, fill: INK, indent: 1 }, 26);
-  b.line(`Rebuilt by Team Tracker on every save. View only: edit in the app. Blue = us, orange = them.`,
-    { i: true, color: MUTED, indent: 1, fill: "#f4f4f5" }, 18);
+  b.line(`${team || "Team"} ${what}`, { b: true, size: 14, color: WHITE, fill: INK, indent: 1 }, 26);
 }
 
 /* ---------- Map stats ---------- */
 
 function mapStats(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
   const b = new Builder(8);
-  title(b, data.teamName, "Map stats");
+  title(b, data.teamName, "Map Stats");
   const head: Style = { b: true, color: WHITE, fill: HEAD, align: "center", border: HEAD };
   b.row(["Mode / Map / Point", "Win %", "Record", "Played", "Push", "Push", "Ban", "Ban"],
     [{ ...head, align: "left", indent: 1 }, head, head, head, { ...head, fill: US.head }, { ...head, fill: THEM.head }, { ...head, fill: US.head }, { ...head, fill: THEM.head }], 20);
@@ -158,12 +157,13 @@ function mapStats(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
     }
   }
   if (!vs.length) b.line("Nothing yet", { i: true, color: FAINT, indent: 1 });
-  return b.done([30, 9, 11, 9, 10, 10, 18, 18], [3, 1], "#3f3f46");
+  return b.done([30, 9, 11, 9, 10, 10, 18, 18], [2, 1], "#3f3f46");
 }
 
 /* ---------- Match log ---------- */
 
 type Pt = [string, Cell, Cell];
+const dash = (t: string) => t.replace(/−/g, "-");
 
 function pointsOf(g: Game, scoring: Scoring): Pt[] {
   if (scoring === "control" || scoring === "flashpoint") {
@@ -177,7 +177,7 @@ function pointsOf(g: Game, scoring: Scoring): Pt[] {
   if (scoring === "payload") {
     if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null && g.them.meters === null) return [];
     const rounds: { us: Attack; them: Attack }[] = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
-    return rounds.map((r, i) => [i === 0 ? "Payload" : `OT ${i}`, reachShort(r.us), reachShort(r.them)]);
+    return rounds.map((r, i) => [i === 0 ? "Payload" : `OT ${i}`, dash(reachShort(r.us)), dash(reachShort(r.them))]);
   }
   return [];
 }
@@ -197,7 +197,7 @@ function matchLog(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
   const tail = ["Ban", "Ban", "Heroes", "Heroes", "Replay code", "Notes"];
   const cols = fixed.length + nP * 3 + tail.length;
   const b = new Builder(cols);
-  title(b, data.teamName, "Match log");
+  title(b, data.teamName, "Match Log");
   const head: Style = { b: true, color: WHITE, fill: HEAD, align: "center", border: HEAD };
   const usH = { ...head, fill: US.head }, themH = { ...head, fill: THEM.head };
   b.row(
@@ -228,7 +228,7 @@ function matchLog(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
       const inMonth = vs.filter((v) => v.date.startsWith(m));
       const [y, mm] = m.split("-").map(Number);
       const r = record(inMonth);
-      b.line(`${MONTHS[(mm || 1) - 1]} ${y || ""}    ${fmtWL(r)}`, { b: true, color: "#3f3f46", fill: "#e4e4e7", indent: 1, border: "#d4d4d8" }, 20);
+      b.line(`${MONTHS[(mm || 1) - 1]} ${y || ""}  (${wl(r)})`, { b: true, color: "#3f3f46", fill: "#e4e4e7", indent: 1, border: "#d4d4d8" }, 20);
     }
     const ss = seriesScore(list.map((v) => v.g));
     const event = s.type === "Match" ? s.tournament || "Match" : "Scrim";
@@ -242,7 +242,7 @@ function matchLog(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
       const p = pts.get(g.id) ?? [];
       const cells: Cell[] = [
         first ? shortDate(s.date) : null, first ? event : null, first ? s.opponent : null,
-        first && ss.res ? `${ss.res} ${ss.w}–${ss.l}${ss.d ? `–${ss.d}` : ""}` : null,
+        first && ss.res ? `${ss.res} ${ss.w}-${ss.l}${ss.d ? `-${ss.d}` : ""}` : null,
         g.result || null, v.mode, g.map,
       ];
       const styles: Style[] = [
@@ -263,7 +263,7 @@ function matchLog(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
           cell({ fill: THEM.fill, color: THEM.ink, align: "center", b: true }, top),
         );
       }
-      const notes = [first ? s.note : "", ...(notesOf.get(g.id) ?? [])].filter(Boolean).join(" · ");
+      const notes = [first ? s.note : "", ...(notesOf.get(g.id) ?? [])].filter(Boolean).join("; ");
       cells.push(g.ourBan || null, g.theirBan || null, heroes(g.ours) || null, heroes(g.theirs) || null, g.replay || null, notes || null);
       styles.push(
         cell({ fill: US.fill, color: US.ink }, top), cell({ fill: THEM.fill, color: THEM.ink }, top),
@@ -275,7 +275,7 @@ function matchLog(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
   }
   if (!vs.length) b.line("Nothing yet", { i: true, color: FAINT, indent: 1 });
   const widths = [8, 14, 18, 9, 8, 11, 20, ...Array.from({ length: nP }, () => [13, 9, 9]).flat(), 13, 13, 44, 44, 13, 40];
-  return b.done(widths, [3, 0], "#2563eb");
+  return b.done(widths, [2, 0], "#2563eb");
 }
 
 /** The styled sheets, in the order they appear in Excel (before the hidden data sheets). */
