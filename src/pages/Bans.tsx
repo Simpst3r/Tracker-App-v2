@@ -4,7 +4,7 @@ import { HeroCell, RoleIcon } from "../components/art";
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { FilterBar } from "../components/FilterBar";
-import { Card, CardHead, cx, PageHead, Pct, RecText, TopGroup, useTone } from "../components/ui";
+import { Card, NOTHING, CardHead, cx, PageHead, Pct, RecText, TopGroup, useTone } from "../components/ui";
 import { Fragment } from "react";
 import { applyFilter, byPct, byPctAsc, groupRec, views, type Rec } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -67,7 +67,7 @@ function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows:
                 </TopGroup>
               </Fragment>
             ))}
-            {!rows.length && <tr><td colSpan={4} className="!h-20 text-center text-faint">No bans entered</td></tr>}
+            {!rows.length && <tr><td colSpan={4} className="!h-20 text-center text-[12px] text-faint">{NOTHING}</td></tr>}
           </tbody>
         </table>
       </div>

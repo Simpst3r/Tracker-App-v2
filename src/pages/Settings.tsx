@@ -62,9 +62,10 @@ export function SettingsPage() {
 function Sect({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex min-h-[40px] items-center justify-between gap-3">
-        <div>
-          <h2 className="m-0 text-[15px] font-semibold">{title}</h2>
+      {/* Title pinned to the top so every section heading sits at the same height, subtitle or not. */}
+      <div className="flex min-h-[40px] items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="m-0 text-[15px] leading-[22px] font-semibold">{title}</h2>
           {sub && <p className="m-0 mt-0.5 text-[12px] text-sub">{sub}</p>}
         </div>
         {right}

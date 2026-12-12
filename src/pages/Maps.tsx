@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, ALWAYS_PLAYED, toneText, toneTile, useTone } from "../components/ui";
+import { Card, cx, Empty, Nothing, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, ALWAYS_PLAYED, toneText, toneTile, useTone } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
   type Flag, type Rec, type View,
@@ -23,6 +23,7 @@ export function MapsPage() {
     return m;
   }, [vs]);
 
+  const [showUnplayed, setShowUnplayed] = useState(false);
   const columns = cfg.modes.map((mode) => {
     const maps = cfg.maps.filter((m) => m.mode === mode.name && (m.inPool || byMap.has(m.name)));
     const tiles = maps.map((m) => {
@@ -64,8 +65,23 @@ export function MapsPage() {
                       <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
                     </div>
                     <TopGroup recs={c.tiles.map((t) => t.rec)}>
-                      {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
+                      {c.tiles.filter((t) => t.rec.n || showUnplayed || sel === t.name).map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                     </TopGroup>
+                    {(() => {
+                      // Maps with no games in this filter fold into one line; click to show or hide them.
+                      const idle = c.tiles.filter((t) => !t.rec.n);
+                      if (!idle.length) return null;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setShowUnplayed(!showUnplayed)}
+                          title={idle.map((t) => t.name).join(", ")}
+                          className="h-[26px] truncate rounded-md px-2.5 text-left text-[12px] text-faint hover:bg-muted hover:text-sub"
+                        >
+                          {showUnplayed ? "Hide not played" : `+${idle.length} not played`}
+                        </button>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
@@ -119,6 +135,32 @@ function Trend({ all }: { all: View[] }) {
   const points = weeklyTrend(list, from, to);
   const daily = points.length > 1 && trendStep(points[0].week, points[points.length - 1].week) === 1;
   const bucket = (d: string) => (daily ? d : weekStart(d));
+  // Fixed ticks (by index, not by width) so labels glide instead of popping in and out while the map panel slides open.
+  const ticks = (() => {
+    const n = points.length;
+    if (n <= 6) return points.map((p) => p.week);
+    const step = Math.ceil((n - 1) / 5), idx: number[] = [];
+    for (let i = 0; i < n; i += step) idx.push(i);
+    if (n - 1 - idx[idx.length - 1] < step * 0.6) idx.pop();
+    idx.push(n - 1);
+    return idx.map((i) => points[i].week);
+  })();
+  const lastIdx = (k: "match" | "scrim") => { for (let i = points.length - 1; i >= 0; i--) if (points[i][k] != null) return i; return -1; };
+  // When both lines end close together, push the two labels apart so they never overlap.
+  const ends = { match: lastIdx("match"), scrim: lastIdx("scrim") };
+  const endVal = (k: "match" | "scrim") => (ends[k] >= 0 ? points[ends[k]][k] ?? 0 : 0);
+  const both = show.match && show.scrim && ends.match >= 0 && ends.match === ends.scrim;
+  const gap = both ? Math.max(0, (13 - Math.abs(endVal("match") - endVal("scrim")) * 0.85) / 2) : 0;
+  const nudge = (k: "match" | "scrim") => (!gap ? 0 : endVal(k) > endVal(k === "match" ? "scrim" : "match") || (endVal(k) === endVal(k === "match" ? "scrim" : "match") && k === "match") ? -gap : gap);
+  const endLabel = (k: "match" | "scrim") => {
+    const at = lastIdx(k);
+    const dy = 4 + nudge(k);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (props: any) =>
+      props.index === at && props.value != null ? (
+        <text x={Number(props.x) + 7} y={Number(props.y)} dy={dy} fontSize={11} fontWeight={600} fill="var(--fg2)">{String(props.value)}%</text>
+      ) : <g />;
+  };
   const patches = cfg.patches.map((p) => ({ ...p, week: bucket(p.date) })).filter((p) => points.some((x) => x.week === p.week));
   return (
     <Card>
@@ -156,9 +198,9 @@ function Trend({ all }: { all: View[] }) {
       <div className="h-[130px] px-2 pb-2">
         {!list.length ? <Empty className="h-full">No maps in this range</Empty> : (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+            <LineChart data={points} margin={{ top: 8, right: 40, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--line-soft)" vertical={false} />
-              <XAxis dataKey="week" tickFormatter={(w: string) => fmtDate(w, false)} tick={{ fill: "var(--sub)", fontSize: 11 }} axisLine={{ stroke: "var(--line)" }} tickLine={false} minTickGap={24} />
+              <XAxis dataKey="week" tickFormatter={(w: string) => fmtDate(w, false)} tick={{ fill: "var(--sub)", fontSize: 11 }} axisLine={{ stroke: "var(--line)" }} tickLine={false} ticks={ticks} interval={0} />
               <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v: number) => `${v}%`} tick={{ fill: "var(--sub)", fontSize: 11 }} axisLine={false} tickLine={false} width={40} />
               <Tooltip
                 cursor={{ stroke: "var(--faint)", strokeWidth: 1 }}
@@ -174,8 +216,8 @@ function Trend({ all }: { all: View[] }) {
                 <ReferenceLine key={p.date + p.label} x={p.week} stroke="var(--sub)" strokeDasharray="3 3" label={{ value: p.label, position: "insideTopLeft", fill: "var(--sub)", fontSize: 11 }} />
               ))}
               <ReferenceLine y={50} stroke="var(--line)" />
-              {show.match && <Line name="Matches" dataKey="match" stroke="var(--match)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--match)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />}
-              {show.scrim && <Line name="Scrims" dataKey="scrim" stroke="var(--scrim)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--scrim)" }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />}
+              {show.match && <Line name="Matches" dataKey="match" stroke="var(--match)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--match)" }} activeDot={{ r: 5 }} label={endLabel("match")} connectNulls isAnimationActive={false} />}
+              {show.scrim && <Line name="Scrims" dataKey="scrim" stroke="var(--scrim)" strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--scrim)" }} activeDot={{ r: 5 }} label={endLabel("scrim")} connectNulls isAnimationActive={false} />}
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -200,7 +242,7 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 export function Strip({ items, compact }: { items: { hero: string; rec: Rec }[]; compact?: boolean }) {
   const tone = useTone();
   const cut = topCut(items.map((e) => e.rec.n));
-  if (!items.length) return <span className="text-[12px] text-faint">None yet</span>;
+  if (!items.length) return <Nothing />;
   return (
     <div className={cx("flex", compact ? "gap-[3px]" : "gap-2")}>
       {items.map((e) => (
@@ -302,7 +344,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
               ))}
             </div>
             </TopGroup>
-          ) : <span className="text-[12px] text-faint">No lineups entered</span>}
+          ) : <Nothing />}
         </Section>
         <Section title="Comps here">
           <TopGroup recs={comps.map((c) => c.rec)}>
@@ -312,7 +354,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
               <RecText rec={c.rec} className="text-[12px]" />
               <Pct rec={c.rec} className="text-right" />
             </div>
-          )) : <span className="text-[12px] text-faint">No full lineups</span>}
+          )) : <Nothing />}
           </TopGroup>
         </Section>
         <Section title="Bans" sub="times · win %">

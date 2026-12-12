@@ -111,7 +111,14 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    // A press on the button that opened it is left to that button, so a second click toggles it shut.
+    const down = (e: MouseEvent) => {
+      const el = ref.current, t = e.target as Element;
+      if (!el || el.contains(t)) return;
+      const btn = t.closest?.("button");
+      if (btn && btn.parentElement === el.parentElement) return;
+      onClose();
+    };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
     const t = setTimeout(() => document.addEventListener("mousedown", down), 0);
     document.addEventListener("keydown", key, true);
@@ -127,9 +134,9 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
 
 export const toneText: Record<Tone, string> = { good: "text-good", mid: "text-mid", bad: "text-bad", faint: "text-faint" };
 export const toneTile: Record<Tone, string> = {
-  good: "bg-[var(--tile-good)] border-good-line",
-  mid: "bg-[var(--tile-mid)] border-mid-line",
-  bad: "bg-[var(--tile-bad)] border-bad-line",
+  good: "bg-[var(--tile-good)] border-[color:var(--tile-good-line)]",
+  mid: "bg-[var(--tile-mid)] border-[color:var(--tile-mid-line)]",
+  bad: "bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]",
   faint: "bg-card border-line",
 };
 export function useTone() {
@@ -210,6 +217,12 @@ export function TagChip({ name, className }: { name: string; className?: string 
 
 export function Empty({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx("flex h-24 items-center justify-center text-[13px] text-faint", className)}>{children}</div>;
+}
+
+/** The one wording for an empty spot inside a card. */
+export const NOTHING = "Nothing yet";
+export function Nothing({ className }: { className?: string }) {
+  return <span className={cx("text-[12px] text-faint", className)}>{NOTHING}</span>;
 }
 
 export function Kbd({ children }: { children: ReactNode }) {

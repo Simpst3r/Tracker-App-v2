@@ -26,6 +26,9 @@
   --tile-good: #f0fdf4;
   --tile-mid: #fefce8;
   --tile-bad: #fef2f2;
+  --tile-good-line: var(--good-line);
+  --tile-mid-line: var(--mid-line);
+  --tile-bad-line: var(--bad-line);
   --portrait: #e4e4e7;
   --scrim: #0d9488;
   --match: #4f46e5;
@@ -61,9 +64,13 @@
   --bad: #f87171;
   --bad-bg: #350a0a;
   --bad-line: #7f1d1d;
-  --tile-good: #0a2414;
-  --tile-mid: #221c06;
-  --tile-bad: #2a0d0d;
+  /* Tiles stay close to the card color so the % and the purple most-played text carry the eye. */
+  --tile-good: color-mix(in srgb, #4ade80 5%, #111113);
+  --tile-mid: color-mix(in srgb, #facc15 4%, #111113);
+  --tile-bad: color-mix(in srgb, #f87171 5%, #111113);
+  --tile-good-line: color-mix(in srgb, #4ade80 22%, #27272a);
+  --tile-mid-line: color-mix(in srgb, #facc15 18%, #27272a);
+  --tile-bad-line: color-mix(in srgb, #f87171 22%, #27272a);
   --portrait: #27272a;
   --scrim: #2bb3a3;
   --match: #818cf8;

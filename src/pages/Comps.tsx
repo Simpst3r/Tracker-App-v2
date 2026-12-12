@@ -4,7 +4,7 @@ import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { HeroPicker } from "../components/pickers";
-import { Button, Card, CardHead, cx, Empty, Input, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
+import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
@@ -107,7 +107,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
             {e.compId
               ? SLOT_ROLES.map((_, i) => (
                 <span key={i} className="relative">
-                  <button type="button" onClick={() => setPick(i)} aria-label="Change hero">
+                  <button type="button" onClick={() => setPick(pick === i ? null : i)} aria-label="Change hero">
                     {e.heroes[i] ? <Portrait hero={e.heroes[i]} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-line text-faint">+</span>}
                   </button>
                   {pick === i && (
@@ -161,7 +161,7 @@ function Groups({ title, rows }: { title: string; rows: { heroes: string[]; rec:
           <RecText rec={r.rec} className="text-[12px]" />
           <Pct rec={r.rec} className="text-right" />
         </div>
-      )) : <Empty className="h-12">None yet</Empty>}
+      )) : <Empty className="h-12 text-[12px]">{NOTHING}</Empty>}
       </TopGroup>
     </div>
   );

@@ -439,14 +439,14 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
                 return (
                   <span key={k} className="relative">
                     {hero ? (
-                      <button type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => setPicker({ side, i, k })} className="block rounded-md">
+                      <button type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => setPicker(open ? null : { side, i, k })} className="block rounded-md">
                         <Portrait hero={hero} size={30} />
                       </button>
                     ) : (
                       <button
                         type="button"
                         aria-label="Add hero"
-                        onClick={() => setPicker({ side, i, k })}
+                        onClick={() => setPicker(open ? null : { side, i, k })}
                         className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted"
                       >
                         +
@@ -480,9 +480,9 @@ function BanSlot({ label, hero, onPick }: { label: "Us" | "Them"; hero: string; 
     <div className={cx("relative flex items-center gap-2 rounded-lg border py-1 pr-1 pl-2", label === "Us" ? TINT.us : TINT.them)}>
       <Ban size={14} className="shrink-0 text-sub" />
       {hero ? (
-        <button type="button" title={hero} onClick={() => setOpen(true)} className="rounded-md"><Portrait hero={hero} size={30} /></button>
+        <button type="button" title={hero} onClick={() => setOpen(!open)} className="rounded-md"><Portrait hero={hero} size={30} /></button>
       ) : (
-        <button type="button" aria-label={`${label} ban`} onClick={() => setOpen(true)} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
+        <button type="button" aria-label={`${label} ban`} onClick={() => setOpen(!open)} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
       )}
       {open && <HeroPicker open onClose={() => setOpen(false)} onPick={onPick} onRemove={hero ? () => onPick("") : undefined} className="bottom-10 left-0" />}
     </div>

@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, Input, Label, PageHead, Pct, RecText, ResultChip, TopGroup, Select, SidePanel, useNarrow } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, Pct, RecText, ResultChip, TopGroup, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -150,7 +150,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
               </div>
             );
           })}
-          {!recent.length && <Empty className="h-10">No scrims logged</Empty>}
+          {!recent.length && <Empty className="h-10 text-[12px]">{NOTHING}</Empty>}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Notes</Label>

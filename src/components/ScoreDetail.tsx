@@ -1,6 +1,6 @@
 import { Ban, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { scoreShort } from "../lib/score";
+import { scoreShort, SEP } from "../lib/score";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES, type Attack, type Game, type Scoring } from "../lib/types";
 import { Portrait, RoleIcon } from "./art";
@@ -123,7 +123,7 @@ export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
 export function ReplayCode({ code, className, onArt }: { code: string; className?: string; onArt?: boolean }) {
   const [done, setDone] = useState(false);
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1200); return () => clearTimeout(t); }, [done]);
-  if (!code) return <span className={cx("inline-flex items-center text-[11px]", onArt ? "text-white/70" : "text-faint", className)}>No code</span>;
+  if (!code) return onArt ? null : <span className={cx("inline-flex items-center text-[11px] text-faint", className)}>No code</span>;
   return (
     <button
       type="button"
@@ -147,9 +147,9 @@ export function ScoreText({ g, scoring, onArt }: { g: Game; scoring: Scoring; on
   const text = scoreShort(g, scoring);
   if (!text) return <>–</>;
   if (scoring !== "push") return <>{text}</>;
-  const [us, them] = text.split(" vs ");
+  const [us, them] = text.split(SEP);
   const tone = g.result === "W" ? (onArt ? "text-[#4ade80]" : "text-good") : g.result === "L" ? (onArt ? "text-[#f87171]" : "text-bad") : "";
-  return <><span className={cx("font-semibold", tone)}>{us}</span> vs {them}</>;
+  return <><span className={cx("font-semibold", tone)}>{us}</span>{SEP}{them}</>;
 }
 
 /** Scoring type of a map, by its mode. */

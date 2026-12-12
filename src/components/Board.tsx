@@ -4,7 +4,7 @@ import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View 
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Empty, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
@@ -67,7 +67,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
   const tone = useTone();
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const list: Item[] = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
-  if (!list.length) return <Empty>No enemy heroes entered</Empty>;
+  if (!list.length) return <Empty className="text-[12px]">{NOTHING}</Empty>;
   const groups: { role: Role | ""; items: Item[] }[] = (["T", "D", "S"] as Role[]).map((role) => ({ role, items: list.filter((e) => roleOf.get(e.hero) === role) }));
   const other = list.filter((e) => !roleOf.has(e.hero));
   if (other.length) groups.push({ role: "", items: other });
