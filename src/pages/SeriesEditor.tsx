@@ -5,7 +5,7 @@ import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
 import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
-import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
+import { canDraw, deriveResult, payloadSummary } from "../lib/score";
 import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
@@ -173,7 +173,6 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
-                  {mapDef && <span className="text-[12px] text-sub">{mapDef.mode}</span>}
                   <FillCompSlot g={g} editGame={editGame} />
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -294,28 +293,29 @@ const numOrNull = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v))
 
 function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; points: string[]; edit: (fn: (g: Game) => void) => void }) {
   if (scoring === "control" || scoring === "flashpoint") {
-    const n = pointRows(g, scoring);
-    const rows = Array.from({ length: n }, (_, i) => g.points[i] ?? { point: scoring === "control" ? points[i % Math.max(points.length, 1)] ?? "" : "", result: "" as const });
-    const setRow = (i: number, patch: Partial<Game["points"][number]>) => edit((x) => {
-      const list = Array.from({ length: Math.max(x.points.length, i + 1) }, (_, k) => x.points[k] ?? rows[k] ?? { point: "", result: "" as const });
-      list[i] = { ...list[i], ...patch };
-      x.points = list;
-      x.points = x.points.slice(0, pointRows(x, scoring));
+    // Every point of the map is listed; mark each one played as W or L. Unmarked points were not played
+    // and stay out of the read-only views. Marking order is kept (Flashpoint capture order).
+    const all = [...points, ...g.points.map((p) => p.point).filter((p) => p && !points.includes(p))];
+    const resultOf = (pt: string) => g.points.find((p) => p.point === pt)?.result ?? "";
+    const setPoint = (pt: string, result: "W" | "L" | "") => edit((x) => {
+      const i = x.points.findIndex((p) => p.point === pt);
+      if (!result) { if (i >= 0) x.points.splice(i, 1); }
+      else if (i >= 0) x.points[i] = { ...x.points[i], result };
+      else x.points.push({ point: pt, result });
+      x.points = x.points.filter((p) => p.point);
     });
-    const cols = scoring === "control" ? CONTROL_WIN * 2 - 1 : FLASH_WIN * 2 - 1;
+    if (!all.length) return <span className="text-[12px] text-faint">Add point names for this map in Settings → Maps & modes</span>;
     return (
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {rows.map((p, i) => (
-          <div key={i} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line p-1.5">
-            <span className="text-[11px] font-medium text-sub">{scoring === "control" ? "Round" : "Point"} {i + 1}</span>
-            <Select value={p.point} onChange={(e) => setRow(i, { point: e.target.value })} className="h-[28px] w-full appearance-none !px-1 text-center text-[12px]" title={p.point || undefined}>
-              {scoring === "flashpoint" && <option value="">Point</option>}
-              {points.map((pt) => <option key={pt} value={pt}>{pt}</option>)}
-              {p.point && !points.includes(p.point) && <option value={p.point}>{p.point}</option>}
-            </Select>
-            <WL value={p.result} onChange={(v) => setRow(i, { result: v, point: p.point || rows[i].point })} fill />
-          </div>
-        ))}
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(all.length, 3)}, minmax(0, 1fr))` }}>
+        {all.map((pt) => {
+          const r = resultOf(pt);
+          return (
+            <div key={pt} className={cx("flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5", r ? "border-line" : "border-dashed border-line")}>
+              <span className={cx("truncate text-center text-[12px] font-medium", !r && "text-sub")} title={pt}>{pt}</span>
+              <WL value={r} onChange={(v) => setPoint(pt, v)} fill />
+            </div>
+          );
+        })}
       </div>
     );
   }

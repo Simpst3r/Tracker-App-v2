@@ -12,8 +12,8 @@ const NAV: { id: Page; label: string; icon: typeof List }[] = [
   { id: "players", label: "Player heroes", icon: User },
   { id: "comps", label: "Team comps", icon: Users },
   { id: "bans", label: "Bans", icon: Ban },
-  { id: "partners", label: "Scrim partners", icon: Phone },
   { id: "review", label: "Review queue", icon: PlayCircle },
+  { id: "partners", label: "Scrim partners", icon: Phone },
   { id: "settings", label: "Settings", icon: SlidersHorizontal },
 ];
 

@@ -2,7 +2,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, Pct, RecText, ResultChip, TopGroup, Select, SidePanel, useNarrow } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, add, seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -53,7 +53,6 @@ export function PartnersPage() {
               <colgroup><col style={{ width: 220 }} /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col /></colgroup>
               <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{wide ? "Note" : ""}</th></tr></thead>
               <tbody>
-                <TopGroup recs={rows.map((p) => stats.get(p.name.toLowerCase())?.maps.n ?? 0)}>
                 {rows.map((p) => {
                   const st = stats.get(p.name.toLowerCase());
                   return (
@@ -67,13 +66,12 @@ export function PartnersPage() {
                       <td>{p.rating ? <span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", RATING_CLS[p.rating])}>{p.rating}</span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{p.skill || "–"}</td>
                       <td className="n">{st?.scrims ?? 0}</td>
-                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><RecText rec={st.maps} /><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
+                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><RecText rec={st.maps} noTop /><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{st?.last ? fmtDate(st.last, false) : "–"}</td>
                       <td className="text-sub">{wide ? p.note : ""}</td>
                     </tr>
                   );
                 })}
-                </TopGroup>
                 {!rows.length && <tr><td colSpan={7} className="!h-24 text-center text-faint">No scrim partners yet</td></tr>}
               </tbody>
             </table>

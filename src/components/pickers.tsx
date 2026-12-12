@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 import { ROLE_NAMES } from "../lib/defaults";
-import { MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
+import { MapBanner, MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
 import { cx, Input, Popover } from "./ui";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -85,13 +85,16 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
   const { cfg } = useStore();
   const [open, setOpen] = useState(autoOpen);
   const [q, setQ] = useState("");
+  const [mode, setMode] = useState("");
   const groups = useMemo(() => {
     const n = norm(q);
-    return cfg.modes.map((m) => ({ mode: m.name, maps: cfg.maps.filter((x) => x.mode === m.name && (x.inPool || x.name === value) && norm(x.name).includes(n)) }))
+    return cfg.modes.filter((m) => n || !mode || m.name === mode)
+      .map((m) => ({ mode: m.name, maps: cfg.maps.filter((x) => x.mode === m.name && (x.inPool || x.name === value) && norm(x.name).includes(n)) }))
       .filter((g) => g.maps.length);
-  }, [cfg, q, value]);
+  }, [cfg, q, mode, value]);
   const first = groups[0]?.maps[0]?.name;
   const close = () => { setQ(""); setOpen(false); };
+  const pick = (m: string) => { onPick(m); close(); };
   return (
     <div className="relative">
       <button
@@ -101,31 +104,53 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
       >
         {value ? <MapTag map={value} /> : <span className="text-faint">Pick a map</span>}
       </button>
-      <Popover open={open} onClose={close} className="top-10 left-0 w-[520px]">
-        <Input
-          autoFocus
-          placeholder="Search map"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && first) { e.preventDefault(); onPick(first); close(); } }}
-          className="h-[30px]"
-        />
-        <div className="scroll-y mt-2 grid max-h-[320px] grid-cols-2 gap-x-3 gap-y-2">
+      {/* Same scheme as the hero selector: mode tabs (All groups by mode), map art tiles, optional typing. */}
+      <Popover open={open} onClose={close} className="top-10 left-0 w-[540px]">
+        <div className="flex items-center gap-2">
+          <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-[2px]">
+            {["", ...cfg.modes.map((m) => m.name)].map((x) => (
+              <button
+                key={x}
+                type="button"
+                title={x || "All modes"}
+                onClick={() => { setMode(x); setQ(""); }}
+                className={cx("flex h-[26px] items-center justify-center rounded px-2 text-[12px]", mode === x && !q ? "bg-card font-semibold shadow-sm" : "text-sub hover:text-fg")}
+              >
+                {x ? <ModeIcon mode={x} size={16} /> : "All"}
+              </button>
+            ))}
+          </div>
+          <Input
+            autoFocus
+            placeholder="Type to search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && first) { e.preventDefault(); pick(first); } }}
+            className="h-[30px] min-w-0 flex-1 text-[12px]"
+          />
+        </div>
+        <div className="scroll-y mt-2 flex max-h-[330px] flex-col gap-2">
           {groups.map((g) => (
-            <div key={g.mode} className="flex flex-col">
-              <div className="flex h-7 items-center gap-2 px-1 text-[12px] font-medium text-sub"><ModeIcon mode={g.mode} size={16} />{g.mode}</div>
-              {g.maps.map((m) => (
-                <button
-                  key={m.name}
-                  type="button"
-                  onClick={() => { onPick(m.name); close(); }}
-                  className={cx("flex h-8 items-center rounded-md px-2 text-left hover:bg-muted", m.name === first && q && "bg-muted", m.name === value && "font-semibold")}
-                >
-                  <span className="truncate">{m.name}</span>
-                </button>
-              ))}
+            <div key={g.mode} className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 px-0.5 text-[11px] font-medium text-sub"><ModeIcon mode={g.mode} size={14} />{g.mode}</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {g.maps.map((m) => (
+                  <button
+                    key={m.name}
+                    type="button"
+                    title={m.name}
+                    onClick={() => pick(m.name)}
+                    className={cx("rounded-md", (m.name === value || (q && m.name === first)) && "ring-2 ring-[color:var(--match)]")}
+                  >
+                    <MapBanner map={m.name} className="flex h-[46px] items-end rounded-md px-2 pb-1.5 transition-[filter] hover:brightness-125">
+                      <span className="truncate text-[12px] font-semibold text-white">{m.name}</span>
+                    </MapBanner>
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
+          {!groups.length && <span className="py-3 text-center text-faint">No match</span>}
         </div>
       </Popover>
     </div>
