@@ -300,11 +300,11 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
                     {label && <span className="text-[12px] text-sub">{grp}</span>}
                     <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
                       {row.map((o) => (
-                        <div key={o.label} title={`${grp ? `${grp} ` : ""}${o.label}`} className={cx("flex h-[44px] flex-col justify-center rounded-lg border px-2", side || "border-line")}>
+                        <div key={o.label} title={`${grp ? `${grp} ` : ""}${o.label} · ${o.value} (${o.sub})`} className={cx("flex h-[44px] flex-col justify-center rounded-lg border px-1.5", side || "border-line")}>
                           <span className="truncate text-[11px] text-sub">{o.label}</span>
-                          <span className="flex items-baseline gap-1.5">
-                            {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="text-[14px] font-semibold">{o.value}</span>}
-                            <span className="truncate text-[11px] text-faint">{o.sub}</span>
+                          <span className="flex items-baseline gap-1">
+                            {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="shrink-0 text-[14px] font-semibold">{o.value}</span>}
+                            <span className="shrink-0 text-[11px] text-faint">{o.sub}</span>
                           </span>
                         </div>
                       ))}

@@ -116,19 +116,23 @@
   --color-portrait: var(--portrait);
 }
 
+/* Map art: each map's image lives in one --art variable (see ArtStyles). Fixed image width so a tile that
+   resizes during a panel slide only clips the image instead of rescaling it every frame. */
+.art-tile { background: linear-gradient(90deg, rgba(9,9,11,.9), rgba(9,9,11,.6)), var(--art) center / 360px auto no-repeat, #18181b; }
+.art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.25)), var(--art) center / cover; }
+.art-none { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.35)), repeating-linear-gradient(135deg,#a1a1aa 0 6px,#d4d4d8 6px 12px); }
+
 /* Text on map art: light inks and bright result colors so everything reads on the dark art overlay. */
 .on-art {
   --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.85); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
   --top-a: #d8b4fe; --top-b: #fff;
-  /* Result borders read clearly over art: full-strength colors, 2px. */
-  --tile-good-line: #22c55e; --tile-mid-line: #eab308; --tile-bad-line: #ef4444; --line: rgba(255,255,255,.22);
-  border-width: 2px;
+  /* Result borders read clearly over art: full-strength colors at normal width. */
+  --tile-good-line: rgba(34,197,94,.85); --tile-mid-line: rgba(234,179,8,.85); --tile-bad-line: rgba(239,68,68,.85); --line: rgba(255,255,255,.18);
   color: var(--fg);
-  text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6);
+  text-shadow: 0 1px 2px rgba(0,0,0,.85);
 }
-/* The most-played gradient is clipped text, which a text-shadow would cover: use a drop-shadow instead. */
-.on-art .bg-clip-text { text-shadow: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.9)); }
+.on-art .bg-clip-text { text-shadow: none; }
 
 @layer base {
 html, body, #root {

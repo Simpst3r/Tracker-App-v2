@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NAV, Sidebar, type Page } from "./components/Sidebar";
+import { ArtStyles } from "./components/art";
 import { Button, Input } from "./components/ui";
 import { useStore } from "./lib/store";
 import { LogPage } from "./pages/Log";
@@ -47,6 +48,7 @@ export function App() {
   if (!ready) return null;
   return (
     <div className="flex h-full">
+      <ArtStyles />
       <Sidebar page={page} setPage={setPage} />
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-hidden px-8 py-6">
         {save.kind === "error" && (

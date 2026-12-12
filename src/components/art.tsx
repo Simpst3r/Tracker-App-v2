@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { FALLBACK_GLYPH, MODE_GLYPHS, ROLE_GLYPHS, ROLE_NAMES } from "../lib/defaults";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
@@ -34,16 +35,23 @@ export function useTileArt(name: string) {
 /** Same as useTileArt, for lists: returns a lookup to call per map. */
 export function useArtOf() {
   const { cfg } = useStore();
-  return (name: string) => tileArt(cfg.mapArtTiles ? cfg.maps.find((m) => m.name === name)?.art : "");
-}
-function tileArt(art?: string): { style?: React.CSSProperties; className: string; on: boolean } {
-  if (!art) return { className: "", on: false };
-  return {
-    on: true,
-    className: "on-art",
-    style: { background: `linear-gradient(90deg, rgba(9,9,11,.92), rgba(9,9,11,.62)), url(${art}) center/cover` },
+  return (name: string): { style?: React.CSSProperties; className: string; on: boolean } => {
+    const i = cfg.mapArtTiles ? cfg.maps.findIndex((m) => m.name === name && m.art) : -1;
+    return i < 0 ? { className: "", on: false } : { className: `on-art art-tile art-${i}`, on: true };
   };
 }
+
+/** One style sheet holds every map's art, written once per config change. Tiles and banners only carry a class,
+ *  so React never diffs or re-parses the large image data while pages open or panels slide. */
+export function ArtStyles() {
+  const { cfg } = useStore();
+  const css = useMemo(() => cfg.maps.map((m, i) => (m.art ? `.art-${i}{--art:url("${m.art}")}` : "")).join(""), [cfg.maps]);
+  return <style>{css}</style>;
+}
+const artClass = (maps: { name: string; art?: string }[], name: string) => {
+  const i = maps.findIndex((m) => m.name === name && m.art);
+  return i < 0 ? "" : `art-${i}`;
+};
 
 /** Mode icon. `solid` = white glyph on the mode color (used in map tags). */
 export function ModeIcon({ mode, size = 22, solid = false }: { mode: string; size?: number; solid?: boolean }) {
@@ -110,17 +118,7 @@ export function MapTag({ map, className }: { map: string; className?: string }) 
 
 /** Loading-screen art banner, striped placeholder when none set. */
 export function MapBanner({ map, className, children }: { map: string; className?: string; children?: React.ReactNode }) {
-  const def = useMapDef(map);
-  return (
-    <div
-      className={cx("relative overflow-hidden", className)}
-      style={{
-        background: def?.art
-          ? `linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.25)), url(${def.art}) center/cover`
-          : "linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.35)), repeating-linear-gradient(135deg,#a1a1aa 0 6px,#d4d4d8 6px 12px)",
-      }}
-    >
-      {children}
-    </div>
-  );
+  const { cfg } = useStore();
+  const art = artClass(cfg.maps, map);
+  return <div className={cx("relative overflow-hidden", art ? `art-banner ${art}` : "art-none", className)}>{children}</div>;
 }

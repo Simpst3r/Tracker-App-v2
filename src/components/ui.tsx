@@ -1,5 +1,6 @@
 import { Check, Copy as CopyIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone } from "../lib/stats";
 import { useStore } from "../lib/store";
@@ -106,17 +107,25 @@ export function Label({ children, className }: { children: ReactNode; className?
   return <span className={cx("text-[12px] font-medium text-sub", className)}>{children}</span>;
 }
 
-/** Floating panel. Closes on Escape or a click outside. */
+/** Floating panel, drawn over the whole page (portal) so no card or scroll area can clip it.
+ *  It sits under (or, with a bottom-* class, above) the element it is placed in, flips when there is no room,
+ *  and stays inside the window. Closes on Escape, a click outside, or a second click on the button that opened it. */
 export function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width?: number } | null>(null);
+  const cls = className ?? "";
+  const alignRight = /(^|\s)right-0(\s|$)/.test(cls);
+  const above = /(^|\s)bottom-/.test(cls);
+  const matchWidth = /(^|\s)w-full(\s|$)/.test(cls);
+  const own = cls.split(/\s+/).filter((c) => c && !/^(top|bottom|left|right)-/.test(c) && c !== "w-full").join(" ");
   useEffect(() => {
     if (!open) return;
-    // A press on the button that opened it is left to that button, so a second click toggles it shut.
     const down = (e: MouseEvent) => {
       const el = ref.current, t = e.target as Element;
       if (!el || el.contains(t)) return;
       const btn = t.closest?.("button");
-      if (btn && btn.parentElement === el.parentElement) return;
+      if (btn && btn.parentElement === mark.current?.parentElement) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
@@ -124,21 +133,41 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
     document.addEventListener("keydown", key, true);
     return () => { clearTimeout(t); document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key, true); };
   }, [open, onClose]);
-  // Bring a popover that opens near the bottom of a scrolling panel fully into view.
-  // (Only the nearest .scroll-y list scrolls; scrollIntoView would also shift overflow-hidden layout boxes.)
-  useEffect(() => {
-    const el = ref.current;
-    if (!open || !el) return;
-    const box = el.parentElement?.closest(".scroll-y");
-    if (!box) return;
-    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-    if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 8, r.top - b.top);
-  }, [open]);
-  if (!open) return null;
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const place = () => {
+      const anchor = mark.current?.parentElement, el = ref.current;
+      if (!anchor || !el) return;
+      const a = anchor.getBoundingClientRect();
+      const w = matchWidth ? a.width : el.offsetWidth, h = el.offsetHeight;
+      const vw = window.innerWidth, vh = window.innerHeight, gap = 6, pad = 8;
+      const left = Math.max(pad, Math.min(alignRight ? a.right - w : a.left, vw - w - pad));
+      const below = a.bottom + gap, up = a.top - gap - h;
+      let top = above ? up : below;
+      if (!above && below + h > vh - pad && up >= pad) top = up;
+      if (above && up < pad && below + h <= vh - pad) top = below;
+      top = Math.max(pad, Math.min(top, vh - h - pad));
+      setPos((p) => (p && p.top === top && p.left === left && p.width === (matchWidth ? w : undefined) ? p : { top, left, width: matchWidth ? w : undefined }));
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open, alignRight, above, matchWidth]);
   return (
-    <div ref={ref} className={cx("absolute z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.12)]", className)}>
-      {children}
-    </div>
+    <>
+      <span ref={mark} hidden />
+      {open && createPortal(
+        <div
+          ref={ref}
+          style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, visibility: pos ? "visible" : "hidden" }}
+          className={cx("z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
+        >
+          {children}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -157,8 +186,9 @@ export function useTone() {
 /** "68%" colored by the legend. */
 export function Pct({ rec, className }: { rec: Rec; className?: string }) {
   const t = useTone()(rec);
-  if (!rec.n) return <span className={cx("text-faint", className)}>–</span>;
-  return <span className={cx("font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
+  // Vital numbers never shrink or get an ellipsis; names next to them give way instead.
+  if (!rec.n) return <span className={cx("shrink-0 text-faint", className)}>–</span>;
+  return <span className={cx("shrink-0 font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
 }
 
 /** Side tint: blue box = Us, orange box = Them. Used instead of the words. */
@@ -192,7 +222,7 @@ export const TOP_TEXT = "inline-block bg-[linear-gradient(90deg,var(--top-a),var
 /** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
 export function RecText({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
   const isTop = useIsTop()(rec.n) && !noTop;
-  return <span className={cx("whitespace-nowrap", isTop ? TOP_TEXT : "text-sub", className)} title={isTop ? "Most played in this list" : undefined}>{fmtRec(rec)}</span>;
+  return <span className={cx("shrink-0 whitespace-nowrap", isTop ? TOP_TEXT : "text-sub", className)} title={isTop ? "Most played in this list" : undefined}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {

@@ -1,7 +1,7 @@
 import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
-import { ComboInput, DatePicker, HeroPicker, MapPicker } from "../components/pickers";
+import { ComboInput, DatePicker, HeroPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
 import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
@@ -421,8 +421,8 @@ function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => vo
       <Button size="sm" variant="outline" className="gap-1.5" title="Fill our 5 starting heroes from a named comp" onClick={() => setOpen(!open)}>
         <Wand2 size={13} />Fill comp
       </Button>
-      <Popover open={open} onClose={() => setOpen(false)} className="top-10 left-0 w-[280px]">
-        <div className="scroll-y flex max-h-[300px] flex-col gap-1">
+      <Popover open={open} onClose={() => setOpen(false)} className={cx(PICKER_W, "top-10 left-0")}>
+        <div className={cx("scroll-y flex flex-col gap-1", PICKER_H)}>
           {data.comps.map((c) => (
             <button key={c.id} type="button" onClick={() => fill(c.heroes)} className="flex flex-col gap-1 rounded-md px-2 py-1.5 text-left hover:bg-muted">
               <span className="truncate text-[13px] font-medium">{c.name || "Unnamed comp"}</span>
@@ -441,13 +441,6 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
   const slots: Slot[] = g[side];
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
-  // A player's 5 most-started heroes, for the "Usually plays" row.
-  const usualOf = (player: string) => {
-    if (!player) return [];
-    const n = new Map<string, number>();
-    for (const x of data.games) for (const sl of x.ours) if (sl.player === player && sl.heroes[0]) n.set(sl.heroes[0], (n.get(sl.heroes[0]) ?? 0) + 1);
-    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([h]) => h);
-  };
   return (
     <div className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
       {SLOT_ROLES.map((role: Role, i) => {
@@ -495,7 +488,6 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
                       <HeroPicker
                         open
                         role={role}
-                        usual={side === "ours" ? usualOf(s.player) : []}
                         exclude={taken.filter((h) => h !== hero)}
                         onClose={() => setPicker(null)}
                         onPick={(h) => setSlot(i, (x) => { x.heroes[k] = h; x.heroes = x.heroes.filter(Boolean).slice(0, 3); })}

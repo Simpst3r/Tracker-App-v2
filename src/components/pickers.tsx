@@ -6,15 +6,16 @@ import { ROLE_NAMES } from "../lib/defaults";
 import { MapBanner, MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
 import { cx, Input, Popover } from "./ui";
 
+/** Every hero and map picker is the same size whatever tab is open, so nothing jumps when switching. */
+export const PICKER_W = "w-[400px]";
+export const PICKER_H = "h-[300px]";
+
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Hero selector. Opens on the box's role (tabs switch role or show All, grouped by role).
  *  Typing is optional: it searches every role, and Enter picks the first match. */
-export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = [], usual = [], className }: {
-  open: boolean; onClose: () => void; onPick: (hero: string) => void; role?: Role | ""; onRemove?: () => void; exclude?: string[];
-  /** The player's most-played heroes, shown first as one-click picks. */
-  usual?: string[];
-  className?: string;
+export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = [], className }: {
+  open: boolean; onClose: () => void; onPick: (hero: string) => void; role?: Role | ""; onRemove?: () => void; exclude?: string[]; className?: string;
 }) {
   const { cfg } = useStore();
   const [q, setQ] = useState("");
@@ -27,7 +28,7 @@ export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = []
   const close = () => { setQ(""); onClose(); };
   const pickHero = (h: string) => { onPick(h); close(); };
   return (
-    <Popover open={open} onClose={close} className={cx("w-[360px]", className)}>
+    <Popover open={open} onClose={close} className={cx(PICKER_W, className)}>
       <div className="flex items-center gap-2">
         <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-[2px]">
           {(["", "T", "D", "S"] as const).map((x) => (
@@ -51,19 +52,7 @@ export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = []
           className="h-[30px] min-w-0 flex-1 text-[12px]"
         />
       </div>
-      <div className="scroll-y mt-2 flex max-h-[300px] flex-col gap-2">
-        {!q && usual.filter((h) => !exclude.includes(h)).length > 0 && (
-          <div className="flex flex-col gap-1">
-            <span className="px-0.5 text-[11px] font-medium text-sub">Usually plays</span>
-            <div className="grid grid-cols-8 gap-1">
-              {usual.filter((h) => !exclude.includes(h)).map((h) => (
-                <button key={h} type="button" title={h} onClick={() => pickHero(h)} className="rounded-md p-0.5 hover:bg-muted">
-                  <Portrait hero={h} size={36} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+      <div className={cx("scroll-y mt-2 flex flex-col gap-2", PICKER_H)}>
         {groups.map((g) => (
           <div key={g.role} className="flex flex-col gap-1">
             {(groups.length > 1 || !r || q) && (
@@ -124,7 +113,7 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
         {value ? <MapTag map={value} /> : <span className="text-faint">Pick a map</span>}
       </button>
       {/* Same scheme as the hero selector: mode tabs (All groups by mode), map art tiles, optional typing. */}
-      <Popover open={open} onClose={close} className="top-10 left-0 w-[540px]">
+      <Popover open={open} onClose={close} className={cx(PICKER_W, "top-10 left-0")}>
         <div className="flex items-center gap-2">
           <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-[2px]">
             {["", ...cfg.modes.map((m) => m.name)].map((x) => (
@@ -148,7 +137,7 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
             className="h-[30px] min-w-0 flex-1 text-[12px]"
           />
         </div>
-        <div className="scroll-y mt-2 flex max-h-[330px] flex-col gap-2">
+        <div className={cx("scroll-y mt-2 flex flex-col gap-2", PICKER_H)}>
           {groups.map((g) => (
             <div key={g.mode} className="flex flex-col gap-1">
               <span className="flex items-center gap-1.5 px-0.5 text-[11px] font-medium text-sub"><ModeIcon mode={g.mode} size={14} />{g.mode}</span>
@@ -161,7 +150,7 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
                     onClick={() => pick(m.name)}
                     className={cx("rounded-md", !m.inPool && "opacity-40 grayscale hover:opacity-80", (m.name === value || (q && m.name === first)) && "ring-2 ring-[color:var(--match)]")}
                   >
-                    <MapBanner map={m.name} className="flex h-[46px] items-end rounded-md px-2 pb-1.5 transition-[filter] hover:brightness-125">
+                    <MapBanner map={m.name} className="flex h-[46px] items-end rounded-md px-2 pb-1.5 hover:opacity-90">
                       <span className="truncate text-[12px] font-semibold text-white">{m.name}</span>
                     </MapBanner>
                   </button>
