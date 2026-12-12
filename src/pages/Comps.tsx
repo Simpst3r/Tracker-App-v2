@@ -75,7 +75,14 @@ function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: (
   return (
     <button type="button" onClick={onClick} className={cx("flex h-[74px] shrink-0 flex-col justify-center gap-1.5 rounded-lg border px-3 text-left", active ? "border-primary" : "border-line hover:bg-muted")}>
       <span className="flex items-center justify-between gap-2">
-        <span className={cx("truncate font-medium", !e.name && "text-sub")}>{e.name || "Unnamed lineup"}</span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className={cx("truncate font-medium", !e.name && "text-sub")}>{e.name || "Unnamed lineup"}</span>
+          {e.swaps.flat().length > 0 && (
+            <span className="shrink-0 text-[11px] text-sub" title={e.heroes.map((h, i) => (e.swaps[i]?.length ? `${h}: ${e.swaps[i].join(", ")}` : "")).filter(Boolean).join(" · ")}>
+              +{e.swaps.flat().length} swap{e.swaps.flat().length > 1 ? "s" : ""}
+            </span>
+          )}
+        </span>
         <Pct rec={e.rec} />
       </span>
       <span className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
-import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
+import { ComboInput, DatePicker, HeroPicker, MapPicker } from "../components/pickers";
 import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
@@ -120,8 +120,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
             </div>
             <div className={cx("flex flex-col gap-1.5", !isMatch && "col-span-2")}>
               <Label>Opponent</Label>
-              <Input list="opponents" value={s.opponent} placeholder="Team name" autoFocus={!s.opponent} onChange={(e) => editSeries((x) => (x.opponent = e.target.value))} />
-              <datalist id="opponents">{opponents.map((o) => <option key={o} value={o} />)}</datalist>
+              <ComboInput value={s.opponent} options={opponents} placeholder="Team name" autoFocus={!s.opponent} onChange={(v) => editSeries((x) => (x.opponent = v))} />
             </div>
             {isMatch && (
               <div className="flex flex-col gap-1.5">
@@ -171,7 +170,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
           {g && (
             <div className="flex flex-col gap-4 rounded-[10px] border border-line p-4">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
                   <FillCompSlot g={g} editGame={editGame} />
                 </div>
@@ -440,6 +439,13 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
   const slots: Slot[] = g[side];
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
+  // A player's 5 most-started heroes, for the "Usually plays" row.
+  const usualOf = (player: string) => {
+    if (!player) return [];
+    const n = new Map<string, number>();
+    for (const x of data.games) for (const sl of x.ours) if (sl.player === player && sl.heroes[0]) n.set(sl.heroes[0], (n.get(sl.heroes[0]) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([h]) => h);
+  };
   return (
     <div className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
       {SLOT_ROLES.map((role: Role, i) => {
@@ -487,6 +493,7 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
                       <HeroPicker
                         open
                         role={role}
+                        usual={side === "ours" ? usualOf(s.player) : []}
                         exclude={taken.filter((h) => h !== hero)}
                         onClose={() => setPicker(null)}
                         onPick={(h) => setSlot(i, (x) => { x.heroes[k] = h; x.heroes = x.heroes.filter(Boolean).slice(0, 3); })}

@@ -143,6 +143,7 @@ function General() {
         <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-y-2 text-fg2">
           <span>Ctrl + N</span><span className="text-sub">New scrim</span>
           <span>Ctrl + M</span><span className="text-sub">New match</span>
+          <span>Ctrl + 1–8</span><span className="text-sub">Go to a page (sidebar order)</span>
           <span>W / L / D</span><span className="text-sub">Set map result</span>
           <span>Enter</span><span className="text-sub">Save map, go to next</span>
           <span>← / →</span><span className="text-sub">Switch map in the series</span>
@@ -282,7 +283,7 @@ function MapsModes() {
             )}
           </div>
           <div className="grid grid-cols-[72px_170px_96px_minmax(0,1fr)_56px_28px] items-center gap-x-3 gap-y-2">
-            <Label>Art</Label><Label>Map</Label><Label>Short name</Label><Label>{named ? "Point names" : "Points"}</Label><Label>In pool</Label><span />
+            <Label>Art</Label><Label>Map</Label><Label>Short name</Label><Label>{named ? "Point names" : "Points"}</Label><Label>Map pool</Label><span />
             {maps.map((x) => (
               <MapRow key={x.name} name={x.name} named={!!named} scoring={m.scoring} rename={renameMap} setMap={setMap} />
             ))}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sidebar, type Page } from "./components/Sidebar";
+import { NAV, Sidebar, type Page } from "./components/Sidebar";
 import { Button, Input } from "./components/ui";
 import { useStore } from "./lib/store";
 import { LogPage } from "./pages/Log";
@@ -30,6 +30,20 @@ export function App() {
   const { ready, data, save } = useStore();
   const [page, setPage] = useState<Page>("log");
   useTheme();
+  // Ctrl+1–8 jumps to the pages in sidebar order.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      const n = Number(e.key);
+      if (!Number.isInteger(n) || n < 1 || n > NAV.length) return;
+      const id = NAV[n - 1].id;
+      if (!data && id !== "settings") return;
+      e.preventDefault();
+      setPage(id);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [data]);
   if (!ready) return null;
   return (
     <div className="flex h-full">

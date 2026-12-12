@@ -6,7 +6,7 @@ import { Button, cx, Input, Popover } from "./ui";
 
 export type Page = "log" | "maps" | "players" | "comps" | "bans" | "partners" | "review" | "settings";
 
-const NAV: { id: Page; label: string; icon: typeof List }[] = [
+export const NAV: { id: Page; label: string; icon: typeof List }[] = [
   { id: "log", label: "Match log", icon: ClipboardList },
   { id: "maps", label: "Maps & Modes", icon: MapIcon },
   { id: "players", label: "Player heroes", icon: User },
@@ -101,7 +101,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           <button
             key={id}
             type="button"
-            title={open ? undefined : id === "review" && openReviews ? `${label} · ${openReviews} open` : label}
+            title={`${open ? "" : id === "review" && openReviews ? `${label} · ${openReviews} open` : label}${open ? "" : " · "}Ctrl+${NAV.findIndex((n) => n.id === id) + 1}`}
             onClick={() => setPage(id)}
             disabled={!data && id !== "settings"}
             className={cx(

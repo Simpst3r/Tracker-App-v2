@@ -124,6 +124,16 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
     document.addEventListener("keydown", key, true);
     return () => { clearTimeout(t); document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key, true); };
   }, [open, onClose]);
+  // Bring a popover that opens near the bottom of a scrolling panel fully into view.
+  // (Only the nearest .scroll-y list scrolls; scrollIntoView would also shift overflow-hidden layout boxes.)
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    const box = el.parentElement?.closest(".scroll-y");
+    if (!box) return;
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 8, r.top - b.top);
+  }, [open]);
   if (!open) return null;
   return (
     <div ref={ref} className={cx("absolute z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.12)]", className)}>
