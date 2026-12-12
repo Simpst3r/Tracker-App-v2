@@ -1,5 +1,5 @@
 import { Check, Copy as CopyIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone } from "../lib/stats";
@@ -110,10 +110,13 @@ export function Label({ children, className }: { children: ReactNode; className?
 /** Floating panel, drawn over the whole page (portal) so no card or scroll area can clip it.
  *  It sits under (or, with a bottom-* class, above) the element it is placed in, flips when there is no room,
  *  and stays inside the window. Closes on Escape, a click outside, or a second click on the button that opened it. */
-export function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: ReactNode; className?: string }) {
+/** cover: draw exactly over that element (same position and size) instead of next to the trigger. */
+export function Popover({ open, onClose, children, className, cover }: {
+  open: boolean; onClose: () => void; children: ReactNode; className?: string; cover?: RefObject<HTMLElement | null>;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; width?: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width?: number; height?: number } | null>(null);
   const cls = className ?? "";
   const alignRight = /(^|\s)right-0(\s|$)/.test(cls);
   const above = /(^|\s)bottom-/.test(cls);
@@ -138,6 +141,11 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
     const place = () => {
       const anchor = mark.current?.parentElement, el = ref.current;
       if (!anchor || !el) return;
+      const c = cover?.current?.getBoundingClientRect();
+      if (c) {
+        setPos((p) => (p && p.top === c.top && p.left === c.left && p.width === c.width && p.height === c.height ? p : { top: c.top, left: c.left, width: c.width, height: c.height }));
+        return;
+      }
       const a = anchor.getBoundingClientRect();
       const w = matchWidth ? a.width : el.offsetWidth, h = el.offsetHeight;
       const vw = window.innerWidth, vh = window.innerHeight, gap = 6, pad = 8;
@@ -153,14 +161,14 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [open, alignRight, above, matchWidth]);
+  }, [open, alignRight, above, matchWidth, cover]);
   return (
     <>
       <span ref={mark} hidden />
       {open && createPortal(
         <div
           ref={ref}
-          style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, visibility: pos ? "visible" : "hidden" }}
+          style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, visibility: pos ? "visible" : "hidden" }}
           className={cx("z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
         >
           {children}

@@ -1,7 +1,8 @@
 import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
-import { ComboInput, DatePicker, HeroPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
+import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
+import { ROLE_NAMES } from "../lib/defaults";
 import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
@@ -12,13 +13,14 @@ import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from
 import { SLOT_ROLES } from "../lib/types";
 import { ReviewFlag } from "../components/ReviewFlag";
 
-type Picker = { side: "ours" | "theirs"; i: number; k: number } | { ban: "ourBan" | "theirBan" } | null;
 
 export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; onClose: () => void; onDone?: () => void }) {
   const { data, cfg, setCfg, update } = useTeam();
   const s = data.series.find((x) => x.id === seriesId);
   const games = useMemo(() => gamesOf(data, seriesId), [data, seriesId]);
   const [tab, setTab] = useState(0);
+  const usBox = useRef<HTMLDivElement>(null);
+  const themBox = useRef<HTMLDivElement>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const [newTour, setNewTour] = useState<string | null>(null);
 
@@ -185,8 +187,8 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
               {g.map && <ScoreEntry g={g} scoring={scoring} points={mapDef?.points ?? []} edit={editScore} />}
 
               <div className="grid grid-cols-2 gap-4">
-                <Lineup side="ours" g={g} editGame={editGame} />
-                <Lineup side="theirs" g={g} editGame={editGame} />
+                <Lineup side="ours" g={g} editGame={editGame} box={usBox} cover={themBox} />
+                <Lineup side="theirs" g={g} editGame={editGame} box={themBox} cover={usBox} />
               </div>
 
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
@@ -435,14 +437,16 @@ function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => vo
   );
 }
 
-function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editGame: (fn: (g: Game) => void) => void }) {
+function Lineup({ side, g, editGame, box, cover }: {
+  side: "ours" | "theirs"; g: Game; editGame: (fn: (g: Game) => void) => void; box: RefObject<HTMLDivElement | null>; cover: RefObject<HTMLDivElement | null>;
+}) {
   const { data } = useTeam();
-  const [picker, setPicker] = useState<Picker>(null);
+  const [picker, setPicker] = useState<number | null>(null);
   const slots: Slot[] = g[side];
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
   return (
-    <div className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
+    <div ref={box} className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
       {SLOT_ROLES.map((role: Role, i) => {
         const s = slots[i];
         const roster = data.players.filter((p) => p.active || p.name === s.player);
@@ -464,40 +468,33 @@ function Lineup({ side, g, editGame }: { side: "ours" | "theirs"; g: Game; editG
               </select>
             )}
             <div className="flex gap-1">
-              {[0, 1, 2].map((k) => {
-                const hero = s.heroes[k];
-                if (!hero && k !== s.heroes.length) return null;
-                const open = picker !== null && "side" in picker && picker.i === i && picker.k === k;
-                return (
-                  <span key={k} className="relative">
-                    {hero ? (
-                      <button type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => setPicker(open ? null : { side, i, k })} className="block rounded-md">
-                        <Portrait hero={hero} size={30} />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        aria-label="Add hero"
-                        onClick={() => setPicker(open ? null : { side, i, k })}
-                        className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted"
-                      >
-                        +
-                      </button>
-                    )}
-                    {open && (
-                      <HeroPicker
-                        open
-                        role={role}
-                        exclude={taken.filter((h) => h !== hero)}
-                        onClose={() => setPicker(null)}
-                        onPick={(h) => setSlot(i, (x) => { x.heroes[k] = h; x.heroes = x.heroes.filter(Boolean).slice(0, 3); })}
-                        onRemove={hero ? () => setSlot(i, (x) => { x.heroes.splice(k, 1); }) : undefined}
-                        className={cx("top-9", side === "theirs" ? "right-0" : "left-0")}
-                      />
-                    )}
-                  </span>
-                );
-              })}
+              {s.heroes.map((hero, k) => (
+                <button key={hero} type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => setPicker(picker === i ? null : i)} className={cx("block rounded-md", picker === i && "ring-2 ring-[color:var(--match)]")}>
+                  <Portrait hero={hero} size={30} />
+                </button>
+              ))}
+              {s.heroes.length < 3 && (
+                <button
+                  type="button"
+                  aria-label="Add hero"
+                  onClick={() => setPicker(picker === i ? null : i)}
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted"
+                >
+                  +
+                </button>
+              )}
+              {picker === i && (
+                <LineupPicker
+                  open
+                  role={role}
+                  title={side === "ours" ? s.player || ROLE_NAMES[role] : ROLE_NAMES[role]}
+                  heroes={s.heroes}
+                  exclude={taken.filter((h) => !s.heroes.includes(h))}
+                  onChange={(hs) => setSlot(i, (x) => { x.heroes = hs; })}
+                  onClose={() => setPicker(null)}
+                  cover={cover}
+                />
+              )}
             </div>
           </div>
         );
