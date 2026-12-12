@@ -3,11 +3,12 @@ import { useMemo, useState } from "react";
 import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
-import { HeroPicker } from "../components/pickers";
+import { LineupPicker } from "../components/pickers";
 import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
+import { ROLE_NAMES } from "../lib/defaults";
 import { uid } from "../lib/workbook";
 
 type Entry = { key: string; name: string; heroes: string[]; swaps: string[][]; rec: Rec; list: View[]; compId?: string };
@@ -143,20 +144,20 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                       </span>
                     )}
                     {pick?.i === i && (
-                      <HeroPicker
+                      <LineupPicker
                         open
                         role={role}
+                        max={4}
+                        title={ROLE_NAMES[role]}
+                        heroes={core ? [core, ...alts] : []}
+                        exclude={inComp.filter((h) => h !== core && !alts.includes(h))}
                         onClose={() => setPick(null)}
-                        exclude={inComp.filter((h) => h !== (pick.k === -1 ? core : alts[pick.k]))}
-                        onPick={(h) => editComp((c) => {
+                        onChange={(hs) => editComp((c) => {
                           c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
-                          if (pick.k === -1) { if (c.heroes[i]) c.heroes[i] = h; else { c.heroes.push(h); c.swaps.push([]); } }
-                          else { c.swaps[i][pick.k] = h; c.swaps[i] = c.swaps[i].filter(Boolean); }
+                          if (!hs.length) { if (i < c.heroes.length) { c.heroes.splice(i, 1); c.swaps.splice(i, 1); } return; }
+                          if (i < c.heroes.length) { c.heroes[i] = hs[0]; c.swaps[i] = hs.slice(1); }
+                          else { c.heroes.push(hs[0]); c.swaps.push(hs.slice(1)); }
                         })}
-                        onRemove={(pick.k === -1 ? core : alts[pick.k]) ? () => editComp((c) => {
-                          c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
-                          if (pick.k === -1) { c.heroes.splice(i, 1); c.swaps.splice(i, 1); } else c.swaps[i].splice(pick.k, 1);
-                        }) : undefined}
                         className="top-11 left-0"
                       />
                     )}

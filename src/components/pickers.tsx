@@ -85,19 +85,20 @@ export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = []
 }
 
 /** Lineup picker: drawn over the other team's lineup box, same size as it. Shows only the slot's role.
- *  First pick = starting hero, the next picks are swaps (3 at most); it stays open until 3 are picked.
+ *  First pick = starting hero, the next picks are swaps (max in all); it stays open until closed.
+ *  Without cover it opens under its trigger at a fixed size (comp swaps).
  *  Clicking a picked hero again takes it out. Portraits are sized so the biggest role (usually Damage)
  *  fits without scrolling, and every role uses that same size. */
-export function LineupPicker({ open, onClose, role, title, heroes, onChange, exclude = [], cover }: {
+export function LineupPicker({ open, onClose, role, title, heroes, onChange, exclude = [], cover, max = 3, className }: {
   open: boolean; onClose: () => void; role: Role; title: string; heroes: string[]; onChange: (heroes: string[]) => void;
-  exclude?: string[]; cover: RefObject<HTMLElement | null>;
+  exclude?: string[]; cover?: RefObject<HTMLElement | null>; max?: number; className?: string;
 }) {
   const { cfg } = useStore();
   const grid = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState({ size: 30, cols: 8 });
   const most = Math.max(1, ...(["T", "D", "S"] as const).map((x) => cfg.heroes.filter((h) => h.role === x).length));
   const list = cfg.heroes.filter((h) => h.role === role);
-  useLayoutEffect(() => { if (open) cover.current?.scrollIntoView({ block: "nearest" }); }, [open, cover]);
+  useLayoutEffect(() => { if (open) cover?.current?.scrollIntoView({ block: "nearest" }); }, [open, cover]);
   useLayoutEffect(() => {
     const el = grid.current;
     if (!open || !el) return;
@@ -117,23 +118,21 @@ export function LineupPicker({ open, onClose, role, title, heroes, onChange, exc
     return () => ro.disconnect();
   }, [open, most]);
   const toggle = (h: string) => {
-    const next = heroes.includes(h) ? heroes.filter((x) => x !== h) : [...heroes, h].slice(0, 3);
-    onChange(next);
-    if (next.length >= 3 && !heroes.includes(h)) onClose();
+    onChange(heroes.includes(h) ? heroes.filter((x) => x !== h) : [...heroes, h].slice(0, max));
   };
   return (
-    <Popover open={open} onClose={onClose} cover={cover} className="flex flex-col">
+    <Popover open={open} onClose={onClose} cover={cover} className={cx("flex flex-col", !cover && "h-[220px] w-[300px]", className)}>
       <div className="flex h-[22px] shrink-0 items-center gap-1.5 px-0.5 text-[12px]">
         <RoleIcon role={role} size={13} />
         <span className="font-semibold">{title}</span>
-        <span className="text-faint">{heroes.length === 0 ? "Pick starting hero" : heroes.length < 3 ? "Add swaps" : "Full"}</span>
+        <span className="text-faint">{heroes.length === 0 ? (cover ? "Pick starting hero" : "Pick hero") : heroes.length < max ? "Add swaps" : "Full"}</span>
         <button type="button" onClick={onClose} title="Done (Esc)" className="ml-auto flex h-[22px] w-[22px] items-center justify-center rounded text-sub hover:bg-muted"><X size={13} /></button>
       </div>
       <div ref={grid} className="mt-1 min-h-0 flex-1">
         <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${fit.cols}, ${fit.size + 4}px)` }}>
           {list.map((h) => {
             const at = heroes.indexOf(h.name);
-            const off = at < 0 && (exclude.includes(h.name) || heroes.length >= 3);
+            const off = at < 0 && (exclude.includes(h.name) || heroes.length >= max);
             return (
               <button
                 key={h.name}
