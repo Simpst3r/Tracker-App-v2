@@ -23,15 +23,15 @@ export function MapsPage() {
     return m;
   }, [vs]);
 
-  const [showUnplayed, setShowUnplayed] = useState(false);
   const columns = cfg.modes.map((mode) => {
-    const maps = cfg.maps.filter((m) => m.mode === mode.name && (m.inPool || byMap.has(m.name)));
+    // Only maps with games in the current filter are listed; nothing unplayed takes up space.
+    const maps = cfg.maps.filter((m) => m.mode === mode.name && byMap.has(m.name));
     const tiles = maps.map((m) => {
       const list = byMap.get(m.name) ?? [];
       return { name: m.name, rec: record(list), flags: worthFlags(list, cfg.worth) };
     }).sort(byPct);
     return { mode, rec: record(vs.filter((v) => v.mode === mode.name)), tiles };
-  });
+  }).filter((c) => c.tiles.length);
   const overall = record(vs);
   const scrims = record(vs.filter((v) => v.s.type === "Scrim"));
   const matches = record(vs.filter((v) => v.s.type === "Match"));
@@ -47,12 +47,13 @@ export function MapsPage() {
             <Card>
               <div className="flex h-[44px] items-center gap-6 border-b border-line px-4 text-[13px]">
                 <span className="flex items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
-                <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>
-                <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>
+                {scrims.n > 0 && <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>}
+                {matches.n > 0 && <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>}
               </div>
               {/* Mode headers: Control is always played (every series opens on it), so it never gets the highlight. */}
               <TopGroup recs={columns.filter((c) => c.mode.name !== ALWAYS_PLAYED).map((c) => c.rec)}>
-              <div className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+              <div className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(0, 1fr))` }}>
+                {!columns.length && <Empty>No maps in this range</Empty>}
                 {columns.map((c) => (
                   <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
                     {/* Two rows so the record (with its bars) never squeezes the mode name. */}
@@ -65,23 +66,8 @@ export function MapsPage() {
                       <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
                     </div>
                     <TopGroup recs={c.tiles.map((t) => t.rec)}>
-                      {c.tiles.filter((t) => t.rec.n || showUnplayed || sel === t.name).map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
+                      {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
                     </TopGroup>
-                    {(() => {
-                      // Maps with no games in this filter fold into one line; click to show or hide them.
-                      const idle = c.tiles.filter((t) => !t.rec.n);
-                      if (!idle.length) return null;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setShowUnplayed(!showUnplayed)}
-                          title={idle.map((t) => t.name).join(", ")}
-                          className="h-[26px] truncate rounded-md px-2.5 text-left text-[12px] text-faint hover:bg-muted hover:text-sub"
-                        >
-                          {showUnplayed ? "Hide not played" : `+${idle.length} not played`}
-                        </button>
-                      );
-                    })()}
                   </div>
                 ))}
               </div>
@@ -114,7 +100,7 @@ function Tile({ name, label, rec, flags, active, onClick }: { name: string; labe
         <span className="min-w-0 flex-1 truncate font-medium text-bad">
           {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
         </span>
-        {rec.n ? <RecText rec={rec} className="shrink-0" /> : <span className="text-sub">Not played</span>}
+        <RecText rec={rec} className="shrink-0" />
       </span>
     </button>
   );

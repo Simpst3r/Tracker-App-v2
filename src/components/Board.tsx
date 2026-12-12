@@ -10,10 +10,13 @@ import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, to
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
   const { cfg } = useTeam();
   const tone = useTone();
+  // Modes with no games in view are left out entirely.
+  const modes = cfg.modes.filter((m) => vs.some((v) => v.mode === m.name));
+  if (!modes.length) return <Empty className="text-[12px]">{NOTHING}</Empty>;
   return (
-    <TopGroup recs={cfg.modes.filter((m) => m.name !== ALWAYS_PLAYED).map((m) => record(vs.filter((v) => v.mode === m.name)))}>
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cfg.modes.length}, minmax(0, 1fr))` }}>
-      {cfg.modes.map((m) => {
+    <TopGroup recs={modes.filter((m) => m.name !== ALWAYS_PLAYED).map((m) => record(vs.filter((v) => v.mode === m.name)))}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+      {modes.map((m) => {
         const list = vs.filter((v) => v.mode === m.name);
         const rec = record(list);
         const tiles = [...groupRec(list, (v) => v.g.map).entries()].map(([map, r]) => ({ map, rec: r })).sort(byPct);
@@ -50,7 +53,6 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
               );
             })}
             </TopGroup>
-            {!tiles.length && <span className="py-2 text-center text-[12px] text-faint">–</span>}
           </div>
         );
       })}
