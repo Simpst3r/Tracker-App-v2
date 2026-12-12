@@ -1,4 +1,4 @@
-import { Ban, Check, ChevronsLeft, ChevronsRight, ClipboardList, List, Map as MapIcon, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
+import { Ban, Check, ChevronsLeft, ClipboardList, List, Map as MapIcon, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store";
 import { initials } from "./art";
@@ -38,11 +38,14 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
   const team = data?.teamName || "No team";
   const saveText = save.kind === "error" ? "Not saved" : save.kind === "saving" ? "Saving…" : save.at ? `Saved ${ago(save.at)}` : "Saved";
 
+  // Icons never move: every row keeps the same left padding open or collapsed (icon centered in the 64px rail),
+  // and labels stay rendered, fading out and getting clipped as the width shrinks. Nothing re-centers mid-animation.
+  const fade = cx("shrink-0 whitespace-nowrap text-clip transition-opacity duration-150", open ? "opacity-100" : "pointer-events-none opacity-0");
   return (
-    <aside className={cx("flex h-full shrink-0 flex-col border-r border-line bg-card py-4 transition-[width] duration-150", open ? "w-[220px] px-3" : "w-[64px] px-3")}>
-      <div className={cx("flex h-8 items-center gap-2.5", !open && "justify-center")}>
+    <aside className={cx("flex h-full shrink-0 flex-col border-r border-line bg-card px-3 py-4 transition-[width] duration-150 ease-out", open ? "w-[220px]" : "w-[64px]")}>
+      <div className="flex h-8 items-center gap-2.5 overflow-hidden pl-1">
         <img src="/app-icon.png" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
-        {open && <span className="truncate text-[14px] font-semibold">Team Tracker</span>}
+        <span className={cx(fade, "text-[14px] font-semibold")}>Team Tracker</span>
       </div>
 
       <div className="relative mt-4">
@@ -50,15 +53,13 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           type="button"
           onClick={() => setMenu(!menu)}
           title={`${team}${file ? ` · ${file}` : ""}`}
-          className={cx("flex h-11 w-full items-center gap-2.5 rounded-lg hover:bg-muted", open ? "px-1.5" : "justify-center")}
+          className="flex h-11 w-full items-center gap-2.5 overflow-hidden rounded-lg px-1 hover:bg-muted"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-fg2">{initials(team)}</span>
-          {open && (
-            <span className="flex min-w-0 flex-col items-start">
-              <span className="w-full truncate text-left text-[13px] font-medium">{team}</span>
-              <span className="w-full truncate text-left text-[11px] text-sub">{file ?? ""}</span>
-            </span>
-          )}
+          <span className={cx(fade, "flex w-[140px] flex-col items-start")}>
+            <span className="w-full truncate text-left text-[13px] font-medium">{team}</span>
+            <span className="w-full truncate text-left text-[11px] text-sub">{file ?? ""}</span>
+          </span>
         </button>
         <Popover open={menu} onClose={() => { setMenu(false); setNewName(null); }} className="top-12 left-0 w-[260px]">
           <div className="px-2 pt-1 pb-2 text-[12px] font-medium text-sub">Teams</div>
@@ -104,17 +105,16 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
             onClick={() => setPage(id)}
             disabled={!data && id !== "settings"}
             className={cx(
-              "relative flex h-9 items-center gap-2.5 rounded-md text-[13px]",
-              open ? "px-2.5" : "justify-center",
+              "relative flex h-9 items-center gap-2.5 rounded-md px-[11px] text-[13px]",
               page === id ? "bg-muted font-semibold text-fg" : "text-sub hover:bg-muted hover:text-fg",
             )}
           >
             <Icon size={18} strokeWidth={2} className="shrink-0" />
-            {open && <span className="flex-1 truncate text-left">{label}</span>}
+            <span className={cx(fade, "flex-1 overflow-hidden text-left")}>{label}</span>
             {id === "review" && openReviews > 0 && (
               open
                 ? <span className="rounded-full bg-bad-bg px-1.5 text-[11px] font-semibold text-bad">{openReviews}</span>
-                : <span className="absolute -top-0.5 right-0.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-card">{openReviews > 99 ? "99+" : openReviews}</span>
+                : <span className="absolute -top-0.5 left-[22px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-card">{openReviews > 99 ? "99+" : openReviews}</span>
             )}
           </button>
         ))}
@@ -123,19 +123,19 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
       <div className="mt-auto flex flex-col gap-2">
         <div
           title={save.kind === "error" ? save.message : save.backupAt ? `Backup ${ago(save.backupAt)}` : "Backups are made once a day"}
-          className={cx("flex h-7 items-center gap-2 text-[11px]", open ? "px-2.5" : "justify-center", save.kind === "error" ? "text-bad" : "text-sub")}
+          className={cx("flex h-7 items-center gap-2 overflow-hidden pl-4 text-[11px]", save.kind === "error" ? "text-bad" : "text-sub")}
         >
           <span className={cx("h-2 w-2 shrink-0 rounded-full", save.kind === "error" ? "bg-bad" : save.kind === "saving" ? "bg-mid" : "bg-good")} />
-          {open && <span className="truncate">{saveText}</span>}
+          <span className={fade}>{saveText}</span>
         </div>
         <button
           type="button"
           onClick={() => setCfg((c) => ({ ...c, sidebarOpen: !c.sidebarOpen }))}
-          className={cx("flex h-9 items-center gap-2.5 rounded-md text-[13px] text-sub hover:bg-muted hover:text-fg", open ? "px-2.5" : "justify-center")}
+          className="flex h-9 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] text-sub hover:bg-muted hover:text-fg"
           title={open ? "Collapse" : "Expand"}
         >
-          {open ? <ChevronsLeft size={18} /> : <ChevronsRight size={18} />}
-          {open && <span>Collapse</span>}
+          <ChevronsLeft size={18} className={cx("shrink-0 transition-transform duration-150", !open && "rotate-180")} />
+          <span className={fade}>Collapse</span>
         </button>
       </div>
     </aside>
