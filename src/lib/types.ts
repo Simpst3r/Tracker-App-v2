@@ -163,6 +163,8 @@ export interface Comp {
   id: string;
   name: string;
   heroes: string[]; // 5
+  /** Heroes that can stand in for heroes[i] without changing the comp (same index). */
+  swaps: string[][];
 }
 
 export interface TeamData {

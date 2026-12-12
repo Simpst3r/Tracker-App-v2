@@ -82,8 +82,8 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
     d.partners.flatMap((p) => p.players.map((pl) => [p.id, pl.name, pl.role])),
   );
   wb.Comps = table(
-    ["ID", "Name", "Hero 1", "Hero 2", "Hero 3", "Hero 4", "Hero 5"],
-    d.comps.map((c) => [c.id, c.name, ...[0, 1, 2, 3, 4].map((i) => c.heroes[i] ?? "")]),
+    ["ID", "Name", "Hero 1", "Hero 2", "Hero 3", "Hero 4", "Hero 5", "Swaps 1", "Swaps 2", "Swaps 3", "Swaps 4", "Swaps 5"],
+    d.comps.map((c) => [c.id, c.name, ...[0, 1, 2, 3, 4].map((i) => c.heroes[i] ?? ""), ...[0, 1, 2, 3, 4].map((i) => (c.swaps?.[i] ?? []).join(", "))]),
   );
   return wb;
 }
@@ -179,9 +179,10 @@ export function fromWorkbook(wb: Workbook): TeamData {
       note: str(r.Note), players: partnerPlayers.get(id) ?? [],
     };
   });
-  const comps: Comp[] = rowsOf(wb.Comps).map((r) => ({
-    id: str(r.ID), name: str(r.Name), heroes: [1, 2, 3, 4, 5].map((i) => str(r[`Hero ${i}`])).filter(Boolean),
-  }));
+  const comps: Comp[] = rowsOf(wb.Comps).map((r) => {
+    const slots = [1, 2, 3, 4, 5].map((i) => ({ hero: str(r[`Hero ${i}`]), swaps: splitList(str(r[`Swaps ${i}`])) })).filter((x) => x.hero);
+    return { id: str(r.ID), name: str(r.Name), heroes: slots.map((x) => x.hero), swaps: slots.map((x) => x.swaps) };
+  });
   return { teamName: team["Team name"] ?? "", players, series, games, reviews, partners, comps };
 }
 

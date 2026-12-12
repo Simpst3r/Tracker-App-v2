@@ -10,7 +10,7 @@ import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
 import { uid } from "../lib/workbook";
 
-type Entry = { key: string; name: string; heroes: string[]; rec: Rec; list: View[]; compId?: string };
+type Entry = { key: string; name: string; heroes: string[]; swaps: string[][]; rec: Rec; list: View[]; compId?: string };
 
 export function CompsPage() {
   const { data, cfg, filter, update } = useTeam();
@@ -18,21 +18,21 @@ export function CompsPage() {
   const [sel, setSel] = useState<string | null>(null);
 
   const named: Entry[] = data.comps.map((c) => {
-    const list = vs.filter((v) => compMatches(c.heroes, v.g));
-    return { key: c.id, compId: c.id, name: c.name, heroes: c.heroes, rec: record(list), list };
+    const list = vs.filter((v) => compMatches(c.heroes, v.g, c.swaps));
+    return { key: c.id, compId: c.id, name: c.name, heroes: c.heroes, swaps: c.heroes.map((_, i) => c.swaps?.[i] ?? []), rec: record(list), list };
   }).sort(byPct);
 
   const other: Entry[] = useMemo(() => {
     const groups = new Map<string, View[]>();
     for (const v of vs) {
       const s = ourStart(v.g);
-      if (s.length !== 5 || data.comps.some((c) => compMatches(c.heroes, v.g))) continue;
+      if (s.length !== 5 || data.comps.some((c) => compMatches(c.heroes, v.g, c.swaps))) continue;
       const k = lineupKey(s);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k)!.push(v);
     }
     return [...groups.entries()].filter(([, l]) => l.length >= 2)
-      .map(([k, list]) => ({ key: k, name: "", heroes: k.split(" · "), rec: record(list), list })).sort(byPct);
+      .map(([k, list]) => ({ key: k, name: "", heroes: k.split(" · "), swaps: [], rec: record(list), list })).sort(byPct);
   }, [vs, data.comps]);
 
   const entries = [...named, ...other];
@@ -45,7 +45,7 @@ export function CompsPage() {
 
   const newComp = (heroes: string[] = []) => {
     const id = uid();
-    update((d) => d.comps.push({ id, name: heroes.length ? "New comp" : "New comp", heroes: roleOrder(heroes) }));
+    update((d) => { const hs = roleOrder(heroes); d.comps.push({ id, name: "New comp", heroes: hs, swaps: hs.map(() => []) }); });
     setSel(id);
   };
 
@@ -55,7 +55,7 @@ export function CompsPage() {
       <FilterBar />
       <div className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)] gap-4">
         <Card className="flex min-h-0 flex-col overflow-hidden">
-          <CardHead title="Comps" sub="Match when all 5 start" right={<Button size="sm" onClick={() => newComp()}><Plus size={14} />New comp</Button>} />
+          <CardHead title="Comps" sub="All 5 start · swaps count" right={<Button size="sm" onClick={() => newComp()}><Plus size={14} />New comp</Button>} />
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3">
             <TopGroup recs={named.map((e) => e.rec)}>{named.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}</TopGroup>
             {!named.length && <Empty className="h-16">No named comps yet</Empty>}
@@ -88,12 +88,14 @@ function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: (
 }
 
 function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void }) {
-  const { update } = useTeam();
-  const [pick, setPick] = useState<number | null>(null);
+  const { update, cfg } = useTeam();
+  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  // k = -1 edits the comp hero itself; k >= 0 edits its k-th swap.
+  const [pick, setPick] = useState<{ i: number; k: number } | null>(null);
   const [map, setMap] = useState<string | null>(null);
   const onMap = map && e.list.some((v) => v.g.map === map) ? map : null;
   const against = onMap ? e.list.filter((v) => v.g.map === onMap) : e.list;
-  const editComp = (fn: (c: { name: string; heroes: string[] }) => void) => update((d) => { const c = d.comps.find((x) => x.id === e.compId); if (c) fn(c); });
+  const editComp = (fn: (c: { name: string; heroes: string[]; swaps: string[][] }) => void) => update((d) => { const c = d.comps.find((x) => x.id === e.compId); if (c) fn(c); });
   const lineups = [...groupRec(against, (v) => (theirStart(v.g).length === 5 ? lineupKey(theirStart(v.g)) : null)).entries()]
     .map(([k, rec]) => ({ heroes: k.split(" · "), rec })).sort(byPct).slice(0, 8);
   const trios = [...groupRec(against, (v) => triosOf(theirStart(v.g))).entries()]
@@ -101,27 +103,59 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
 
   return (
     <>
-      <div className="flex h-[76px] shrink-0 items-center justify-between gap-3 px-4">
+      <div className="flex h-[88px] shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex gap-1">
+          <div className={cx("flex items-start", e.compId ? "gap-2" : "gap-1")}>
             {e.compId
-              ? SLOT_ROLES.map((_, i) => (
-                <span key={i} className="relative">
-                  <button type="button" onClick={() => setPick(pick === i ? null : i)} aria-label="Change hero">
-                    {e.heroes[i] ? <Portrait hero={e.heroes[i]} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-line text-faint">+</span>}
-                  </button>
-                  {pick === i && (
-                    <HeroPicker
-                      open
-                      onClose={() => setPick(null)}
-                      exclude={e.heroes.filter((_, k) => k !== i)}
-                      onPick={(h) => editComp((c) => { c.heroes[i] = h; c.heroes = c.heroes.filter(Boolean); })}
-                      onRemove={e.heroes[i] ? () => editComp((c) => { c.heroes.splice(i, 1); }) : undefined}
-                      className="top-11 left-0"
-                    />
-                  )}
-                </span>
-              ))
+              ? SLOT_ROLES.map((slotRole, i) => {
+                const core = e.heroes[i];
+                const role = (core && roleOf.get(core)) || slotRole;
+                const alts = e.swaps[i] ?? [];
+                const inComp = [...e.heroes, ...e.swaps.flat()];
+                return (
+                  <span key={i} className="relative flex min-w-9 flex-col items-center gap-1">
+                    <button type="button" onClick={() => setPick(pick?.i === i && pick.k === -1 ? null : { i, k: -1 })} aria-label="Change hero" title={core}>
+                      {core ? <Portrait hero={core} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-line text-faint">+</span>}
+                    </button>
+                    {/* Swaps: heroes that can stand in for this one without changing the comp. */}
+                    {core && (
+                      <span className="flex h-[18px] items-center gap-0.5" title={alts.length ? `Swaps: ${alts.join(", ")}` : "Add a swap"}>
+                        {alts.map((h, k) => (
+                          <button key={h} type="button" onClick={() => setPick(pick?.i === i && pick.k === k ? null : { i, k })} aria-label={`Swap ${h}`}>
+                            <Portrait hero={h} size={18} />
+                          </button>
+                        ))}
+                        {alts.length < 3 && (
+                          <button
+                            type="button"
+                            aria-label="Add swap"
+                            onClick={() => setPick(pick?.i === i && pick.k === alts.length ? null : { i, k: alts.length })}
+                            className="flex h-[18px] w-[18px] items-center justify-center rounded border border-dashed border-line text-[11px] leading-none text-faint hover:bg-muted"
+                          >+</button>
+                        )}
+                      </span>
+                    )}
+                    {pick?.i === i && (
+                      <HeroPicker
+                        open
+                        role={role}
+                        onClose={() => setPick(null)}
+                        exclude={inComp.filter((h) => h !== (pick.k === -1 ? core : alts[pick.k]))}
+                        onPick={(h) => editComp((c) => {
+                          c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
+                          if (pick.k === -1) { if (c.heroes[i]) c.heroes[i] = h; else { c.heroes.push(h); c.swaps.push([]); } }
+                          else { c.swaps[i][pick.k] = h; c.swaps[i] = c.swaps[i].filter(Boolean); }
+                        })}
+                        onRemove={(pick.k === -1 ? core : alts[pick.k]) ? () => editComp((c) => {
+                          c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
+                          if (pick.k === -1) { c.heroes.splice(i, 1); c.swaps.splice(i, 1); } else c.swaps[i].splice(pick.k, 1);
+                        }) : undefined}
+                        className="top-11 left-0"
+                      />
+                    )}
+                  </span>
+                );
+              })
               : e.heroes.map((h) => <Portrait key={h} hero={h} size={36} />)}
           </div>
           <div className="min-w-0">

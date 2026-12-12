@@ -136,7 +136,8 @@ body {
 /* No horizontal scrolling anywhere: content truncates instead. */
 * { min-width: 0; text-overflow: ellipsis; }
 /* Text that gets squeezed ends in "…" instead of being clipped away. */
-:where(.flex, .inline-flex, .grid) > :where(span, label, p, h2, h3) { overflow: hidden; }
+/* .relative spans anchor popovers (hero, map, comp pickers): never clip those. */
+:where(.flex, .inline-flex, .grid) > :where(span, label, p, h2, h3):not(:where(.relative)) { overflow: hidden; }
 /* A button that only wraps an icon or portrait keeps its size instead of being squeezed. */
 button:has(> .shrink-0:only-child) { flex-shrink: 0; }
 input[type="checkbox"] { accent-color: var(--match); }

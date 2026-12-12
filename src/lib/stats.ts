@@ -1,4 +1,4 @@
-import type { Config, Game, Result, Series, TeamData, WorthRules } from "./types";
+import { SLOT_ROLES, type Config, type Game, type Result, type Role, type Series, type Slot, type TeamData, type WorthRules } from "./types";
 
 export interface Rec { w: number; l: number; d: number; n: number }
 export const emptyRec = (): Rec => ({ w: 0, l: 0, d: 0, n: 0 });
@@ -131,10 +131,24 @@ export function triosOf(heroes: string[]): string[] {
   return out;
 }
 
-/** A comp matches a map when every comp hero was in our starting five. */
-export function compMatches(comp: string[], g: Game): boolean {
-  const start = new Set(ourStart(g));
-  return comp.length > 0 && comp.every((h) => start.has(h));
+/** A comp matches a map when every comp slot was filled at the start, by its hero or one of that slot's swaps
+ *  (each starting hero counts for one slot only). */
+export function compMatches(comp: string[], g: Game, swaps: string[][] = []): boolean {
+  if (!comp.length) return false;
+  const start = ourStart(g);
+  const options = comp.map((h, i) => [h, ...(swaps[i] ?? [])].filter((x) => start.includes(x)));
+  const used = new Set<string>();
+  const fit = (i: number): boolean => {
+    if (i === options.length) return true;
+    for (const h of options[i]) {
+      if (used.has(h)) continue;
+      used.add(h);
+      if (fit(i + 1)) return true;
+      used.delete(h);
+    }
+    return false;
+  };
+  return fit(0);
 }
 
 /* ---------- objectives ---------- */
@@ -269,4 +283,30 @@ export function tone(r: Rec, cfg: Config): Tone {
   const p = pct(r);
   if (r.n < cfg.legend.minGames) return "faint";
   return p >= cfg.legend.green ? "good" : p >= cfg.legend.yellow ? "mid" : "bad";
+}
+
+/** Spreads a comp's 5 heroes over our 5 lineup rows (T D D S S): each hero goes to a row of its role,
+ *  and within a role to the player who has started that hero most often. Ties keep the comp's order. */
+export function fillComp(comp: string[], rows: Slot[], roleOf: Map<string, Role>, games: Game[]): string[] {
+  const plays = new Map<string, number>();
+  for (const g of games) for (const s of g.ours) if (s.player && s.heroes[0]) {
+    const k = `${s.player}|${s.heroes[0]}`;
+    plays.set(k, (plays.get(k) ?? 0) + 1);
+  }
+  const heroes = comp.slice(0, rows.length);
+  let best: string[] = [], bestScore = -1;
+  const out: string[] = new Array(rows.length).fill("");
+  const used = new Set<number>();
+  const walk = (h: number, score: number) => {
+    if (h === heroes.length) { if (score > bestScore) { bestScore = score; best = [...out]; } return; }
+    for (let i = 0; i < rows.length; i++) {
+      if (used.has(i)) continue;
+      const fit = SLOT_ROLES[i] === roleOf.get(heroes[h]) ? 10000 : 0;
+      used.add(i); out[i] = heroes[h];
+      walk(h + 1, score + fit + (plays.get(`${rows[i]?.player}|${heroes[h]}`) ?? 0));
+      used.delete(i); out[i] = "";
+    }
+  };
+  walk(0, 0);
+  return best;
 }

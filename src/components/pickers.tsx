@@ -2,12 +2,14 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
-import { MapTag, ModeIcon, Portrait } from "./art";
+import { ROLE_NAMES } from "../lib/defaults";
+import { MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
 import { cx, Input, Popover } from "./ui";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Portrait grid. Type to filter, Enter picks the first match. */
+/** Hero selector. Opens on the box's role (tabs switch role or show All, grouped by role).
+ *  Typing is optional: it searches every role, and Enter picks the first match. */
 export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = [], className }: {
   open: boolean; onClose: () => void; onPick: (hero: string) => void; role?: Role | ""; onRemove?: () => void; exclude?: string[]; className?: string;
 }) {
@@ -16,43 +18,58 @@ export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = []
   const [r, setR] = useState<Role | "">(role ?? "");
   const list = useMemo(() => {
     const n = norm(q);
-    return cfg.heroes.filter((h) => (!r || h.role === r) && !exclude.includes(h.name) && norm(h.name).includes(n));
+    return cfg.heroes.filter((h) => (n ? true : !r || h.role === r) && !exclude.includes(h.name) && norm(h.name).includes(n));
   }, [cfg.heroes, q, r, exclude]);
+  const groups = (["T", "D", "S"] as const).map((x) => ({ role: x, heroes: list.filter((h) => h.role === x) })).filter((g) => g.heroes.length);
   const close = () => { setQ(""); onClose(); };
+  const pickHero = (h: string) => { onPick(h); close(); };
   return (
-    <Popover open={open} onClose={close} className={cx("w-[318px]", className)}>
-      <div className="flex gap-2">
+    <Popover open={open} onClose={close} className={cx("w-[360px]", className)}>
+      <div className="flex items-center gap-2">
+        <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-[2px]">
+          {(["", "T", "D", "S"] as const).map((x) => (
+            <button
+              key={x}
+              type="button"
+              title={x ? ROLE_NAMES[x] : "All roles"}
+              onClick={() => { setR(x); setQ(""); }}
+              className={cx("flex h-[26px] items-center justify-center gap-1 rounded px-2 text-[12px]", r === x && !q ? "bg-card font-semibold shadow-sm" : "text-sub hover:text-fg")}
+            >
+              {x ? <RoleIcon role={x} size={14} /> : "All"}
+            </button>
+          ))}
+        </div>
         <Input
           autoFocus
-          placeholder="Search hero"
+          placeholder="Type to search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onPick(list[0].name); close(); } }}
-          className="h-[30px]"
+          onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); pickHero(list[0].name); } }}
+          className="h-[30px] min-w-0 flex-1 text-[12px]"
         />
-        {!role && (
-          <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-[2px]">
-            {(["", "T", "D", "S"] as const).map((x) => (
-              <button key={x} type="button" onClick={() => setR(x)} className={cx("h-[26px] w-7 rounded text-[11px]", r === x ? "bg-card font-semibold" : "text-sub")}>
-                {x || "All"}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
-      <div className="scroll-y mt-2 grid max-h-[232px] grid-cols-8 gap-1">
-        {list.map((h, i) => (
-          <button
-            key={h.name}
-            type="button"
-            title={h.name}
-            onClick={() => { onPick(h.name); close(); }}
-            className={cx("rounded-md p-0.5 hover:bg-muted", i === 0 && q && "ring-2 ring-[color:var(--match)]")}
-          >
-            <Portrait hero={h.name} size={30} />
-          </button>
+      <div className="scroll-y mt-2 flex max-h-[300px] flex-col gap-2">
+        {groups.map((g) => (
+          <div key={g.role} className="flex flex-col gap-1">
+            {(groups.length > 1 || !r || q) && (
+              <span className="flex items-center gap-1.5 px-0.5 text-[11px] font-medium text-sub"><RoleIcon role={g.role} size={12} />{ROLE_NAMES[g.role]}</span>
+            )}
+            <div className="grid grid-cols-8 gap-1">
+              {g.heroes.map((h) => (
+                <button
+                  key={h.name}
+                  type="button"
+                  title={h.name}
+                  onClick={() => pickHero(h.name)}
+                  className={cx("rounded-md p-0.5 hover:bg-muted", q && h.name === list[0]?.name && "ring-2 ring-[color:var(--match)]")}
+                >
+                  <Portrait hero={h.name} size={36} />
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
-        {!list.length && <span className="col-span-8 py-3 text-center text-faint">No match</span>}
+        {!list.length && <span className="py-3 text-center text-faint">No match</span>}
       </div>
       {onRemove && (
         <button type="button" onClick={() => { onRemove(); close(); }} className="mt-2 flex h-7 w-full items-center justify-center gap-1 rounded-md text-[12px] text-sub hover:bg-muted">

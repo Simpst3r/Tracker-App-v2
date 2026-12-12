@@ -399,7 +399,7 @@ function HeroRow({ name }: { name: string }) {
         g.ourBan = fix(g.ourBan); g.theirBan = fix(g.theirBan);
         for (const s of [...g.ours, ...g.theirs]) s.heroes = s.heroes.map(fix);
       }
-      for (const c of d.comps) c.heroes = c.heroes.map(fix);
+      for (const c of d.comps) { c.heroes = c.heroes.map(fix); c.swaps = (c.swaps ?? []).map((l) => l.map(fix)); }
     });
   };
   return (

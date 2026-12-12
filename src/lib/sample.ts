@@ -23,7 +23,7 @@ const ROSTER: [string, Role, string[]][] = [
   ["Vesper", "D", ["Tracer", "Emre", "Genji", "Cassidy", "Sierra", "Ashe"]],
   ["Kito", "D", ["Sojourn", "Ashe", "Cassidy", "Widowmaker", "Freja"]],
   ["Ryn", "D", ["Genji", "Tracer", "Shion", "Anran", "Vendetta"]],
-  ["Mako", "D", ["Mei", "Junkrat", "Echo", "Soldier: 76", "Cassidy"]],
+  ["Mako", "D", ["Mei", "Junkrat", "Echo", "Soldier: 76", "Cassidy", "Reaper"]],
   ["Pax", "S", ["Lúcio", "Juno", "Wuyang", "Brigitte", "Sombra"]],
   ["Lumen", "S", ["Kiriko", "Ana", "Mizuki", "Baptiste"]],
   ["Sable", "S", ["Ana", "Baptiste", "Zenyatta", "Illari"]],
@@ -87,7 +87,9 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
   const tournaments = tagNames.length ? tagNames.slice(0, 2) : ["OWCS Open"];
 
   const lineup = (): { ours: Slot[]; arch: string } => {
-    const [arch, comp] = pick(ARCHETYPES);
+    const [arch, base] = pick(ARCHETYPES);
+    // Rein brawl sometimes runs Sojourn or Reaper instead of Cassidy (matches the sample comp's swaps).
+    const comp = arch === "Rein brawl" && chance(0.35) ? base.map((h) => (h === "Cassidy" ? pick(["Sojourn", "Reaper"]) : h)) : base;
     const usedPlayers = new Set<string>();
     const used = new Set<string>();
     const strict = chance(0.75);
@@ -290,7 +292,12 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     };
   });
 
-  const comps: Comp[] = ARCHETYPES.slice(0, 4).map(([name, heroes]) => ({ id: uid(), name, heroes: heroes.filter(valid) }));
+  // Rein brawl also runs with Sojourn or Reaper in place of Cassidy (example swaps).
+  const SAMPLE_SWAPS: Record<string, string[]> = { Cassidy: ["Sojourn", "Reaper"] };
+  const comps: Comp[] = ARCHETYPES.slice(0, 4).map(([name, heroes]) => {
+    const hs = heroes.filter(valid);
+    return { id: uid(), name, heroes: hs, swaps: hs.map((h) => (name === "Rein brawl" ? (SAMPLE_SWAPS[h] ?? []).filter(valid) : [])) };
+  });
 
   const patches: Patch[] = [
     { date: addDays(end, -70), label: "Season patch" },

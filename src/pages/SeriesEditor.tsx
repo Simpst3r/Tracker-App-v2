@@ -1,12 +1,12 @@
-import { Ban, CalendarDays, Plus, Trash2, X } from "lucide-react";
+import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { DatePicker, HeroPicker, MapPicker } from "../components/pickers";
-import { Button, cx, Input, InputCopy, Kbd, Label, Seg, Select, TINT } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
 import { canDraw, CONTROL_WIN, deriveResult, FLASH_WIN, payloadSummary, pointRows } from "../lib/score";
-import { seriesScore, today } from "../lib/stats";
+import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
 import { SLOT_ROLES } from "../lib/types";
@@ -174,6 +174,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                 <div className="flex items-center gap-3">
                   <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
                   {mapDef && <span className="text-[12px] text-sub">{mapDef.mode}</span>}
+                  <FillCompSlot g={g} editGame={editGame} />
                 </div>
                 <div className="flex items-center gap-1.5">
                   {(canDraw(scoring) ? (["W", "L", "D"] as const) : (["W", "L"] as const)).map((r) => (
@@ -400,6 +401,36 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
       })()}
       <div className={cx("h-4 text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.res ? sum.text : ""}</div>
     </div>
+  );
+}
+
+/** Fills our five starting heroes from a named comp; each hero lands on the player who usually plays it. */
+function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => void) => void }) {
+  const { data, cfg } = useTeam();
+  const [open, setOpen] = useState(false);
+  if (!data.comps.length) return null;
+  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  const fill = (heroes: string[]) => {
+    const spread = fillComp(heroes, g.ours, roleOf, data.games.filter((x) => x.id !== g.id));
+    editGame((x) => x.ours.forEach((s, i) => { if (spread[i]) s.heroes = [spread[i]]; }));
+    setOpen(false);
+  };
+  return (
+    <span className="relative">
+      <Button size="sm" variant="outline" className="gap-1.5" title="Fill our 5 starting heroes from a named comp" onClick={() => setOpen(!open)}>
+        <Wand2 size={13} />Fill comp
+      </Button>
+      <Popover open={open} onClose={() => setOpen(false)} className="top-10 left-0 w-[280px]">
+        <div className="scroll-y flex max-h-[300px] flex-col gap-1">
+          {data.comps.map((c) => (
+            <button key={c.id} type="button" onClick={() => fill(c.heroes)} className="flex flex-col gap-1 rounded-md px-2 py-1.5 text-left hover:bg-muted">
+              <span className="truncate text-[13px] font-medium">{c.name || "Unnamed comp"}</span>
+              <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={24} />)}</span>
+            </button>
+          ))}
+        </div>
+      </Popover>
+    </span>
   );
 }
 
