@@ -70,16 +70,13 @@ const reach = (a: Attack) => {
 };
 
 /** Short plain sentence under the payload inputs. */
-export function payloadSummary(g: Game): { text: string; res: Result | "" } {
+/** Our part and theirs are kept apart so the editor can tint them (blue = us, orange = them) instead of naming sides. */
+export function payloadSummary(g: Game): { pre: string; us: string; them: string; res: Result | "" } {
   const res = deriveResult(g, "payload");
   const n = g.ot?.length ?? 0;
   const { us: u, them: t } = n ? g.ot[n - 1] : g;
   const pre = n ? `OT${n > 1 ? ` ${n}` : ""} · ` : "";
-  if (u.caps >= 3 && t.caps >= 3) return { text: `${pre}Both finished: ${u.time || "?"} vs ${t.time || "?"} left`, res };
-  if (t.caps >= 3) return { text: `${pre}Them finished, Us reached ${reach(u)}`, res };
-  if (u.caps >= 3) return { text: `${pre}Us finished, Them reached ${reach(t)}`, res };
-  if (res === "D") return { text: `${pre}Same distance: ${reach(u)}`, res };
-  return { text: `${pre}${res === "L" ? "Them further" : "Us further"}: ${reach(u)} vs ${reach(t)}`, res };
+  return { pre, us: reach(u), them: reach(t), res };
 }
 
 /** Text for the log and review panel. */

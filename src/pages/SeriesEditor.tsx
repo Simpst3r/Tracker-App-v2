@@ -398,7 +398,9 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
           </Button>
         ) : null;
       })()}
-      <div className={cx("h-4 text-[12px] font-medium", sum.res === "W" ? "text-good" : sum.res === "L" ? "text-bad" : "text-sub")}>{sum.res ? sum.text : ""}</div>
+      <div className="h-4 text-[12px] font-medium text-sub">
+        {sum.res && <>{sum.pre}<span className="text-us">{sum.us}</span> vs <span className="text-them">{sum.them}</span></>}
+      </div>
     </div>
   );
 }
