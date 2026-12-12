@@ -113,5 +113,6 @@ export function defaultConfig(): Config {
     },
     backupsKept: 30,
     sidebarOpen: false,
+    mapArtTiles: false,
   };
 }

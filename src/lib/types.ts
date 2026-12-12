@@ -65,6 +65,8 @@ export interface Config {
   backupsKept: number;
   lastProfile?: string;
   sidebarOpen: boolean;
+  /** Show each map's art behind its tiles (match log, boards). */
+  mapArtTiles: boolean;
 }
 
 /* ---------- Team data (one .xlsx per team) ---------- */

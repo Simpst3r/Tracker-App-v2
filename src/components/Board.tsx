@@ -3,13 +3,14 @@ import { useTeam } from "../lib/store";
 import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View } from "../lib/stats";
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
-import { ModeIcon, Portrait, RoleIcon } from "./art";
+import { ModeIcon, Portrait, RoleIcon, useArtOf } from "./art";
 import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, toneTile, useTone } from "./ui";
 
 /** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
 export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
   const { cfg } = useTeam();
   const tone = useTone();
+  const artOf = useArtOf();
   // Modes with no games in view are left out entirely.
   const modes = cfg.modes.filter((m) => vs.some((v) => v.mode === m.name));
   if (!modes.length) return <Empty className="text-[12px]">{NOTHING}</Empty>;
@@ -34,11 +35,14 @@ export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null
             {tiles.map((t) => {
               const tn = tone(t.rec);
               const Tag = onPick ? "button" : "div";
+              const art = artOf(t.map);
               return (
                 <Tag
                   key={t.map}
                   {...(onPick ? { type: "button" as const, onClick: () => onPick(sel === t.map ? null : t.map) } : {})}
+                  style={art.style}
                   className={cx(
+                    art.className,
                     "flex h-[46px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left",
                     toneTile[tn],
                     sel === t.map && "ring-2 ring-primary",

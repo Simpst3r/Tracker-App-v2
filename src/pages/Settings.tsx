@@ -131,6 +131,13 @@ function General() {
             options={[{ value: "closed", label: "Collapsed" }, { value: "open", label: "Expanded" }]}
           />
         </Row>
+        <Row label="Map art on tiles">
+          <Seg
+            value={cfg.mapArtTiles ? "on" : "off"}
+            onChange={(v) => setCfg((c) => ({ ...c, mapArtTiles: v === "on" }))}
+            options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+          />
+        </Row>
       </Sect>
       <Sect title="Shortcuts">
         <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-y-2 text-fg2">

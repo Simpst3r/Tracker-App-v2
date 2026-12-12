@@ -27,6 +27,24 @@ export function useMapDef(name: string) {
   return cfg.maps.find((m) => m.name === name);
 }
 
+/** Map art behind a tile, when "Map art on tiles" is on in Settings and the map has art. */
+export function useTileArt(name: string) {
+  return useArtOf()(name);
+}
+/** Same as useTileArt, for lists: returns a lookup to call per map. */
+export function useArtOf() {
+  const { cfg } = useStore();
+  return (name: string) => tileArt(cfg.mapArtTiles ? cfg.maps.find((m) => m.name === name)?.art : "");
+}
+function tileArt(art?: string): { style?: React.CSSProperties; className: string; on: boolean } {
+  if (!art) return { className: "", on: false };
+  return {
+    on: true,
+    className: "on-art",
+    style: { background: `linear-gradient(90deg, rgba(9,9,11,.9), rgba(9,9,11,.5)), url(${art}) center/cover` },
+  };
+}
+
 /** Mode icon. `solid` = white glyph on the mode color (used in map tags). */
 export function ModeIcon({ mode, size = 22, solid = false }: { mode: string; size?: number; solid?: boolean }) {
   const m = useMode(mode);

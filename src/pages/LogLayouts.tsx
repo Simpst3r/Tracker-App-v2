@@ -1,5 +1,5 @@
 import { Star } from "lucide-react";
-import { ModeIcon, useMapDef } from "../components/art";
+import { ModeIcon, useMapDef, useTileArt } from "../components/art";
 import { fmtDate } from "../components/pickers";
 import { ReplayCode, ScoreText, useScoring } from "../components/ScoreDetail";
 import { cx, ResultChip, TagChip } from "../components/ui";
@@ -72,8 +72,9 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
   const def = useMapDef(g.map);
   const scoring = useScoring(g.map);
   const score = scoreLine(g, scoring);
+  const art = useTileArt(g.map);
   return (
-    <div className={cx("relative flex h-[46px] min-w-0 flex-col justify-center gap-0.5 overflow-hidden rounded-md border border-line bg-card pr-1.5", narrow ? "pl-2" : "pl-2.5")} title={`${g.map} · ${g.result || "–"}${score ? ` · ${score}` : ""}`}>
+    <div style={art.style} className={cx("relative flex h-[46px] min-w-0 flex-col justify-center gap-0.5 overflow-hidden rounded-md border border-line bg-card pr-1.5", narrow ? "pl-2" : "pl-2.5", art.className)} title={`${g.map} · ${g.result || "–"}${score ? ` · ${score}` : ""}`}>
       <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: BAR[g.result] ?? "var(--line)" }} />
       <span className="flex min-w-0 items-center gap-1.5">
         {def && !narrow && <ModeIcon mode={def.mode} size={15} solid />}
@@ -81,8 +82,8 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
         <span className={cx("ml-auto shrink-0 text-[11px] font-semibold", g.result === "W" ? "text-good" : g.result === "L" ? "text-bad" : "text-sub")}>{g.result || "–"}</span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-[11px] text-sub"><ScoreText g={g} scoring={scoring} /></span>
-        {!narrow && g.replay && <ReplayCode code={g.replay} className="!h-[18px] !px-1 !text-[10px]" />}
+        <span className="min-w-0 flex-1 truncate text-[11px] text-sub"><ScoreText g={g} scoring={scoring} onArt={art.on} /></span>
+        {!narrow && g.replay && <ReplayCode code={g.replay} onArt={art.on} className="!h-[18px] !px-1 !text-[10px]" />}
       </span>
     </div>
   );

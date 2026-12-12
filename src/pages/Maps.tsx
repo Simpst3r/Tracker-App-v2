@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
+import { MapBanner, ModeIcon, Portrait, RoleIcon, useTileArt } from "../components/art";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Card, cx, Empty, Nothing, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, ALWAYS_PLAYED, toneText, toneTile, useTone } from "../components/ui";
@@ -85,12 +85,14 @@ export function MapsPage() {
 
 function Tile({ name, label, rec, flags, active, onClick }: { name: string; label: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
   const t = useTone()(rec);
+  const art = useTileArt(name);
   return (
     <button
       type="button"
       onClick={onClick}
+      style={art.style}
       title={flags.length ? `${name} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : name}
-      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[t], active && "ring-2 ring-primary")}
+      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[t], art.className, active && "ring-2 ring-primary")}
     >
       <span className="flex items-center gap-2">
         <span className={cx("min-w-0 flex-1 truncate font-medium", t === "faint" && "text-sub")}>{label}</span>
