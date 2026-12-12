@@ -175,7 +175,9 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
-export const TOP_TEXT = "bg-[linear-gradient(90deg,var(--top-a),var(--top-a)_55%,var(--top-b))] bg-clip-text text-transparent font-semibold";
+/** Solid purple, fading to white over the last ~1.3em only, so a short "4×" and a long "12–4 (16)" end the same way.
+ *  inline-block keeps the gradient box exactly as wide as the text. */
+export const TOP_TEXT = "inline-block bg-[linear-gradient(90deg,var(--top-a)_calc(100%-1.3em),var(--top-b))] bg-clip-text text-transparent font-semibold";
 
 /** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
 export function RecText({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
