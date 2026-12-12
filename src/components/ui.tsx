@@ -121,6 +121,8 @@ export function Popover({ open, onClose, children, className, cover }: {
   const alignRight = /(^|\s)right-0(\s|$)/.test(cls);
   const above = /(^|\s)bottom-/.test(cls);
   const matchWidth = /(^|\s)w-full(\s|$)/.test(cls);
+  // Covering a box: position comes straight from that box during render, so the first paint is already in place.
+  const coverRect = open ? cover?.current?.getBoundingClientRect() : undefined;
   const own = cls.split(/\s+/).filter((c) => c && !/^(top|bottom|left|right)-/.test(c) && c !== "w-full").join(" ");
   useEffect(() => {
     if (!open) return;
@@ -168,7 +170,9 @@ export function Popover({ open, onClose, children, className, cover }: {
       {open && createPortal(
         <div
           ref={ref}
-          style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, visibility: pos ? "visible" : "hidden" }}
+          style={coverRect
+            ? { position: "fixed", top: pos?.top ?? coverRect.top, left: pos?.left ?? coverRect.left, width: pos?.width ?? coverRect.width, height: pos?.height ?? coverRect.height }
+            : { position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, visibility: pos ? "visible" : "hidden" }}
           className={cx("z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
         >
           {children}

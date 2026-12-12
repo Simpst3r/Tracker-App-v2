@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useMemo, useState, type ReactNode, type RefObject } from "react";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 import { ROLE_NAMES } from "../lib/defaults";
@@ -94,29 +94,19 @@ export function LineupPicker({ open, onClose, role, title, heroes, onChange, exc
   exclude?: string[]; cover?: RefObject<HTMLElement | null>; max?: number; className?: string;
 }) {
   const { cfg } = useStore();
-  const grid = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState({ size: 30, cols: 8 });
   const most = Math.max(1, ...(["T", "D", "S"] as const).map((x) => cfg.heroes.filter((h) => h.role === x).length));
   const list = cfg.heroes.filter((h) => h.role === role);
-  useLayoutEffect(() => { if (open) cover?.current?.scrollIntoView({ block: "nearest" }); }, [open, cover]);
-  useLayoutEffect(() => {
-    const el = grid.current;
-    if (!open || !el) return;
-    const measure = () => {
-      const w = el.clientWidth, h = el.clientHeight, gap = 4, pad = 4;
-      let best = { size: 20, cols: Math.max(1, Math.floor(w / (20 + pad + gap))) };
-      for (let size = 44; size >= 20; size--) {
-        const cell = size + pad + gap;
-        const cols = Math.max(1, Math.floor((w + gap) / cell));
-        if (Math.ceil(most / cols) * cell - gap <= h) { best = { size, cols }; break; }
-      }
-      setFit((f) => (f.size === best.size && f.cols === best.cols ? f : best));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [open, most]);
+  // Sized once, before the first paint, from the box it covers (or the fixed size), so nothing resizes after it appears.
+  const rect = open ? cover?.current?.getBoundingClientRect() : undefined;
+  const fit = useMemo(() => {
+    const W = (rect?.width ?? 300) - 18, H = (rect?.height ?? 220) - 18 - 26, gap = 4, pad = 4;
+    for (let size = 44; size >= 20; size--) {
+      const cell = size + pad + gap;
+      const cols = Math.max(1, Math.floor((W + gap) / cell));
+      if (Math.ceil(most / cols) * cell - gap <= H) return { size, cols };
+    }
+    return { size: 20, cols: Math.max(1, Math.floor((W + gap) / 28)) };
+  }, [rect?.width, rect?.height, most]);
   const toggle = (h: string) => {
     onChange(heroes.includes(h) ? heroes.filter((x) => x !== h) : [...heroes, h].slice(0, max));
   };
@@ -128,7 +118,7 @@ export function LineupPicker({ open, onClose, role, title, heroes, onChange, exc
         <span className="text-faint">{heroes.length === 0 ? (cover ? "Pick starting hero" : "Pick hero") : heroes.length < max ? "Add swaps" : "Full"}</span>
         <button type="button" onClick={onClose} title="Done (Esc)" className="ml-auto flex h-[22px] w-[22px] items-center justify-center rounded text-sub hover:bg-muted"><X size={13} /></button>
       </div>
-      <div ref={grid} className="mt-1 min-h-0 flex-1">
+      <div className="mt-1 min-h-0 flex-1">
         <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${fit.cols}, ${fit.size + 4}px)` }}>
           {list.map((h) => {
             const at = heroes.indexOf(h.name);

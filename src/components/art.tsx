@@ -88,7 +88,7 @@ export function Portrait({ hero, size = 24, className, dim }: { hero: string; si
   const h = cfg.heroes.find((x) => x.name === hero);
   const style = { width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.36)) };
   if (h?.portrait)
-    return <img src={h.portrait} alt={hero} title={hero} className={cx("shrink-0 rounded-md object-cover", dim && "opacity-40", className)} style={style} />;
+    return <img src={h.portrait} alt={hero} title={hero} decoding="sync" draggable={false} className={cx("shrink-0 rounded-md object-cover", dim && "opacity-40", className)} style={style} />;
   return (
     <span title={hero} style={style} className={cx("inline-flex shrink-0 items-center justify-center rounded-md bg-portrait font-bold text-fg2", dim && "opacity-40", className)}>
       {initials(hero)}

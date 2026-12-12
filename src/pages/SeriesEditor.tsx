@@ -445,6 +445,12 @@ function Lineup({ side, g, editGame, box, cover }: {
   const slots: Slot[] = g[side];
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
+  // Bring the other box fully into view before the picker opens over it, so it never moves after appearing.
+  const openPicker = (i: number) => {
+    if (picker === i) { setPicker(null); return; }
+    cover.current?.scrollIntoView({ block: "nearest" });
+    setPicker(i);
+  };
   return (
     <div ref={box} className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
       {SLOT_ROLES.map((role: Role, i) => {
@@ -469,7 +475,7 @@ function Lineup({ side, g, editGame, box, cover }: {
             )}
             <div className="flex gap-1">
               {s.heroes.map((hero, k) => (
-                <button key={hero} type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => setPicker(picker === i ? null : i)} className={cx("block rounded-md", picker === i && "ring-2 ring-[color:var(--match)]")}>
+                <button key={hero} type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => openPicker(i)} className={cx("block rounded-md", picker === i && "ring-2 ring-[color:var(--match)]")}>
                   <Portrait hero={hero} size={30} />
                 </button>
               ))}
@@ -477,7 +483,7 @@ function Lineup({ side, g, editGame, box, cover }: {
                 <button
                   type="button"
                   aria-label="Add hero"
-                  onClick={() => setPicker(picker === i ? null : i)}
+                  onClick={() => openPicker(i)}
                   className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted"
                 >
                   +
