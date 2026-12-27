@@ -1,5 +1,5 @@
-import { Check, Copy as CopyIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from "react";
+import { Check, Copy as CopyIcon, X } from "lucide-react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone } from "../lib/stats";
@@ -7,12 +7,21 @@ import { useStore } from "../lib/store";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+/** Base classes minus the ones `own` sets itself. Two h-/w-/p-/text size classes on one element would
+ *  otherwise be decided by stylesheet order, so a smaller size could be silently ignored. */
+const KIND = /^(h|w|px|gap|rounded|text|font)-(?=\[|\d|xs|sm|md|lg|full|medium|semibold|bold|normal)/;
+const kind = (c: string) => (/^border-(?!b$|t$|\d|dashed)/.test(c) ? "border" : c.match(KIND)?.[1]);
+export function withOwn(base: string, own = ""): string {
+  const set = new Set(own.split(/\s+/).map(kind).filter(Boolean));
+  return cx(...base.split(/\s+/).filter((c) => !set.has(kind(c))), own);
+}
+
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "outline" | "primary" | "ghost" | "danger"; size?: "sm" | "md" | "icon" | "icon-sm" };
 export function Button({ variant = "outline", size = "md", className, type = "button", ...p }: BtnProps) {
   return (
     <button
       type={type}
-      className={cx(
+      className={withOwn(cx(
         "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors select-none shrink-0",
         size === "md" && "h-[34px] px-3.5 text-[13px]",
         size === "sm" && "h-[28px] px-2.5 text-[12px]",
@@ -22,8 +31,7 @@ export function Button({ variant = "outline", size = "md", className, type = "bu
         variant === "primary" && "border border-primary bg-primary text-primary-fg hover:opacity-90",
         variant === "ghost" && "border border-transparent bg-transparent text-sub hover:bg-muted hover:text-fg",
         variant === "danger" && "border border-bad-line bg-bad-bg text-bad hover:opacity-90",
-        className,
-      )}
+      ), className)}
       {...p}
     />
   );
@@ -89,7 +97,7 @@ export function Select({ className, children, style, ...p }: SelectHTMLAttribute
   const cls = m ? className!.replace(m[0], " ") : className;
   return (
     <select
-      className={cx("h-[34px] shrink-0 rounded-md border border-line bg-card pr-7 pl-2.5 text-[13px] text-fg", !full && "[field-sizing:content]", cls)}
+      className={withOwn(cx("h-[34px] shrink-0 rounded-md border border-line bg-card pr-7 pl-2.5 text-[13px] text-fg", !full && "[field-sizing:content]"), cls)}
       style={m ? { minWidth: Number(m[2]), ...style } : style}
       {...p}
     >
@@ -100,7 +108,7 @@ export function Select({ className, children, style, ...p }: SelectHTMLAttribute
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   const sized = /(^|\s)(w-|flex-1)/.test(className ?? "");
-  return <input className={cx("h-[34px] rounded-md border border-line bg-card px-2.5 text-[13px] text-fg placeholder:text-faint disabled:opacity-50", !sized && "w-full", className)} {...p} />;
+  return <input className={withOwn(cx("h-[34px] rounded-md border border-line bg-card px-2.5 text-[13px] text-fg placeholder:text-faint disabled:opacity-50", !sized && "w-full"), className)} {...p} />;
 }
 
 export function Label({ children, className }: { children: ReactNode; className?: string }) {
@@ -173,7 +181,7 @@ export function Popover({ open, onClose, children, className, cover }: {
           style={coverRect
             ? { position: "fixed", top: pos?.top ?? coverRect.top, left: pos?.left ?? coverRect.left, width: pos?.width ?? coverRect.width, height: pos?.height ?? coverRect.height }
             : { position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, visibility: pos ? "visible" : "hidden" }}
-          className={cx("z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
+          className={cx("popover z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
         >
           {children}
         </div>,
@@ -190,6 +198,13 @@ export const toneTile: Record<Tone, string> = {
   bad: "bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]",
   faint: "bg-card border-line",
 };
+/** Win / loss / draw outline of one map: same fill and line colors as the win % tiles. */
+export const resTile = (r: "W" | "L" | "D" | ""): string => (r === "W" ? toneTile.good : r === "L" ? toneTile.bad : r === "D" ? "bg-[var(--tile-draw)] border-[color:var(--tile-draw-line)]" : "bg-card border-line");
+/** Selected tile: a thin ring set off from the tile, so its own outline color stays in view. */
+export const SEL_TILE = "outline-1 outline-offset-2 outline-[color:var(--sel)]";
+/** Selected row in a list of cards. */
+export const SEL_ROW = "border-[color:var(--sel)] bg-muted";
+
 export function useTone() {
   const { cfg } = useStore();
   return (r: Rec) => tone(r, cfg);
@@ -260,8 +275,8 @@ export function TagChip({ name, className }: { name: string; className?: string 
   const color = cfg.tags.find((t) => t.name === name)?.color ?? "#71717a";
   return (
     <span
-      className={cx("inline-flex h-[22px] max-w-full items-center truncate rounded-full border px-2 text-[11px] font-medium", className)}
-      style={{ color, borderColor: `${color}55`, background: `${color}14` }}
+      className={cx("tinted inline-flex h-[22px] max-w-full items-center truncate rounded-full border px-2 text-[11px] font-medium", className)}
+      style={{ "--c": color } as CSSProperties}
       title={name}
     >
       <span className="truncate">{name}</span>
@@ -279,9 +294,65 @@ export function Nothing({ className }: { className?: string }) {
   return <span className={cx("text-[12px] text-faint", className)}>{NOTHING}</span>;
 }
 
+/** Top of every side panel: same height, text sizes and close button, with or without map art behind it. */
+export function PanelHead({ title, sub, right, onClose, banner }: {
+  title: ReactNode; sub?: ReactNode; right?: ReactNode; onClose: () => void; banner?: (children: ReactNode) => ReactNode;
+}) {
+  const body = (
+    <div className={cx("flex h-[72px] shrink-0 items-center justify-between gap-3 px-4", banner ? "text-white" : "border-b border-line")}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {typeof title === "string" ? <h2 className="m-0 truncate text-[16px] leading-tight font-semibold">{title}</h2> : title}
+        {sub && <div className={cx("flex min-w-0 items-center gap-2 text-[12px]", banner ? "opacity-90" : "text-sub")}>{sub}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {right}
+        <button
+          type="button"
+          aria-label="Close"
+          title="Close (Esc)"
+          onClick={onClose}
+          className={cx("flex h-[28px] w-[28px] items-center justify-center rounded-md", banner ? "bg-black/30 hover:bg-black/50" : "text-sub hover:bg-muted hover:text-fg")}
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </div>
+  );
+  return <>{banner ? banner(body) : body}</>;
+}
+
+/** "Deleted … · Undo", bottom center, on every page. */
+export function UndoBar() {
+  const { undo, dismissUndo } = useStore();
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(dismissUndo, 8000);
+    const h = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      if ((e.target as HTMLElement).closest?.("input, textarea")) return;
+      e.preventDefault();
+      undo.run();
+    };
+    window.addEventListener("keydown", h);
+    return () => { clearTimeout(t); window.removeEventListener("keydown", h); };
+  }, [undo, dismissUndo]);
+  if (!undo) return null;
+  return createPortal(
+    <div key={undo.key} role="status" className="fixed bottom-6 left-1/2 z-[60] flex h-[42px] max-w-[520px] -translate-x-1/2 items-center gap-3 rounded-[10px] border border-line bg-card pr-1.5 pl-4 shadow-[0_8px_30px_rgba(0,0,0,.24)]">
+      <span className="truncate">{undo.label}</span>
+      <Button size="sm" title="Ctrl+Z" onClick={undo.run}>Undo</Button>
+      <Button size="icon-sm" variant="ghost" aria-label="Dismiss" onClick={dismissUndo}><X size={14} /></Button>
+    </div>,
+    document.body,
+  );
+}
+
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="rounded border border-b-2 border-line bg-card px-1 text-[10px] text-sub">{children}</kbd>;
 }
+
+/** Room for the longest record ("109–64–4 (177)"), so the win/loss bars next to it all end on the same line. */
+export const REC_COL = "flex w-[86px] shrink-0 justify-end";
 
 /** Thin win/loss bar under a hero or comp. */
 export function WLBar({ rec }: { rec: Rec }) {
@@ -394,4 +465,3 @@ export function InputCopy({ value, onChange, placeholder, className, inputClassN
   );
 }
 
-/** Sample size at a glance: 1–3 bars (3+ played, 8+, 15+). Under the faded limit shows none. */

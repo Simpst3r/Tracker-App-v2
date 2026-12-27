@@ -26,9 +26,14 @@
   --tile-good: #f0fdf4;
   --tile-mid: #fefce8;
   --tile-bad: #fef2f2;
-  --tile-good-line: var(--good-line);
-  --tile-mid-line: var(--mid-line);
-  --tile-bad-line: var(--bad-line);
+  /* Outlines carry the result, so they are stronger than the chip borders. */
+  --tile-good-line: #4ade80;
+  --tile-mid-line: #facc15;
+  --tile-bad-line: #f87171;
+  --tile-draw: #f4f4f5;
+  --tile-draw-line: #a1a1aa;
+  --sel: #71717a;
+  --dash: #4f46e5;
   --portrait: #e4e4e7;
   --scrim: #0d9488;
   --match: #4f46e5;
@@ -68,9 +73,13 @@
   --tile-good: color-mix(in srgb, #4ade80 5%, #111113);
   --tile-mid: color-mix(in srgb, #facc15 4%, #111113);
   --tile-bad: color-mix(in srgb, #f87171 5%, #111113);
-  --tile-good-line: color-mix(in srgb, #4ade80 22%, #27272a);
-  --tile-mid-line: color-mix(in srgb, #facc15 18%, #27272a);
-  --tile-bad-line: color-mix(in srgb, #f87171 22%, #27272a);
+  --tile-good-line: color-mix(in srgb, #4ade80 62%, #111113);
+  --tile-mid-line: color-mix(in srgb, #facc15 58%, #111113);
+  --tile-bad-line: color-mix(in srgb, #f87171 66%, #111113);
+  --tile-draw: #18181b;
+  --tile-draw-line: #71717a;
+  --sel: #a1a1aa;
+  --dash: #6366f1;
   --portrait: #27272a;
   --scrim: #2bb3a3;
   --match: #818cf8;
@@ -124,15 +133,20 @@
 
 /* Text on map art: light inks and bright result colors so everything reads on the dark art overlay. */
 .on-art {
-  --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.85); --faint: rgba(255,255,255,.6);
+  --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.72); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
-  --top-a: #d8b4fe; --top-b: #fff;
+  --top-a: #b57bff; --top-b: #f3e8ff;
   /* Result borders read clearly over art: full-strength colors at normal width. */
-  --tile-good-line: rgba(34,197,94,.85); --tile-mid-line: rgba(234,179,8,.85); --tile-bad-line: rgba(239,68,68,.85); --line: rgba(255,255,255,.18);
+  --tile-good-line: rgba(34,197,94,.85); --tile-mid-line: rgba(234,179,8,.85); --tile-bad-line: rgba(239,68,68,.85); --tile-draw-line: rgba(212,212,216,.75); --line: rgba(255,255,255,.18);
   color: var(--fg);
   text-shadow: 0 1px 2px rgba(0,0,0,.85);
 }
-.on-art .bg-clip-text { text-shadow: none; }
+/* Clear type cannot take a text shadow, so the most-played numbers get the same edge from a filter. */
+.on-art .bg-clip-text { text-shadow: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.95)); }
+
+/* Chips in a color picked in Settings. Dark mode lightens the text so every color stays readable. */
+.tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 33%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }
+.dark .tinted { color: color-mix(in srgb, var(--c) 48%, white); border-color: color-mix(in srgb, var(--c) 65%, transparent); background: color-mix(in srgb, var(--c) 20%, transparent); }
 
 @layer base {
 html, body, #root {
@@ -160,6 +174,8 @@ body {
 button:has(> .shrink-0:only-child) { flex-shrink: 0; }
 input[type="checkbox"] { accent-color: var(--match); }
 .scroll-y { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+/* For tables that usually fit: rows reach the card edge, and only a real scrollbar takes room. */
+.scroll-fit { overflow-y: auto; overflow-x: hidden; }
 .truncate-all { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }

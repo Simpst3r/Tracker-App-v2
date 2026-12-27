@@ -1,10 +1,11 @@
 import { Plus, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
+import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { emptyRec, add, seriesScore } from "../lib/stats";
+import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 import type { Partner } from "../lib/types";
 import { uid } from "../lib/workbook";
@@ -17,7 +18,8 @@ const RATING_CLS: Record<string, string> = {
 
 export function PartnersPage() {
   const { data, update } = useTeam();
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = usePageState<string | null>("partners.sel", null);
+  const scroll = useKeepScroll<HTMLDivElement>("partners");
   const stats = useMemo(() => {
     const m = new Map<string, { scrims: number; maps: ReturnType<typeof emptyRec>; last: string }>();
     for (const s of data.series) {
@@ -34,6 +36,7 @@ export function PartnersPage() {
   const rank = { Good: 0, Okay: 1, Bad: 2, "": 3 } as const;
   const rows = [...data.partners].sort((a, b) => rank[a.rating] - rank[b.rating] || a.name.localeCompare(b.name));
   const cur = data.partners.find((p) => p.id === sel);
+  useListKeys({ ids: rows.map((p) => p.id), sel, onSelect: setSel, onEsc: () => setSel(null) });
   const [listRef, cramped] = useNarrow<HTMLDivElement>(900);
   const wide = !cramped;
 
@@ -45,10 +48,10 @@ export function PartnersPage() {
 
   return (
     <>
-      <PageHead title="Scrim partners" right={<Button variant="primary" onClick={addTeam}><Plus size={14} />Add team</Button>} />
+      <PageHead title="Partners" right={<Button variant="primary" onClick={addTeam}><Plus size={14} />Add team</Button>} />
       <div className="flex min-h-0 flex-1">
         <Card className="flex max-h-full min-h-0 flex-1 flex-col self-start overflow-hidden">
-          <div ref={listRef} className="scroll-y min-h-0">
+          <div ref={(el) => { listRef.current = el; scroll.current = el; }} className="scroll-fit min-h-0">
             <table className="t">
               <colgroup><col style={{ width: 220 }} /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 70 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col /></colgroup>
               <thead><tr><th>Team</th><th>Rating</th><th>Skill</th><th className="n">Scrims</th><th className="n">Maps</th><th>Last</th><th>{wide ? "Note" : ""}</th></tr></thead>
@@ -56,7 +59,7 @@ export function PartnersPage() {
                 {rows.map((p) => {
                   const st = stats.get(p.name.toLowerCase());
                   return (
-                    <tr key={p.id} className={cx("click", sel === p.id && "sel")} onClick={() => setSel(sel === p.id ? null : p.id)}>
+                    <tr key={p.id} data-item={p.id} className={cx("click", sel === p.id && "sel")} onClick={() => setSel(sel === p.id ? null : p.id)}>
                       <td>
                         <span className="flex items-center gap-2.5">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{initials(p.name)}</span>
@@ -72,13 +75,13 @@ export function PartnersPage() {
                     </tr>
                   );
                 })}
-                {!rows.length && <tr><td colSpan={7} className="!h-24 text-center text-faint">No scrim partners yet</td></tr>}
+                {!rows.length && <tr><td colSpan={7} className="!h-24 text-center text-faint">No partners yet</td></tr>}
               </tbody>
             </table>
           </div>
         </Card>
         <SidePanel open={!!cur} width={400}>
-          {cur && <TeamCard p={cur} onClose={() => setSel(null)} />}
+          {cur && <TeamCard key={cur.id} p={cur} onClose={() => setSel(null)} />}
         </SidePanel>
       </div>
     </>
@@ -86,20 +89,36 @@ export function PartnersPage() {
 }
 
 function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
-  const { data, update } = useTeam();
-  const [confirm, setConfirm] = useState(false);
+  const { data, update, remove, filter, setFilter } = useTeam();
+  const [name, setName] = useState(p.name);
+  useEffect(() => setName(p.name), [p.name]);
+  /** The series follow the new name, so the history stays with the team. */
+  const rename = () => {
+    const old = p.name, next = name.trim();
+    if (!next || next === old || data.partners.some((x) => x.id !== p.id && x.name.toLowerCase() === next.toLowerCase())) { setName(old); return; }
+    update((d) => {
+      d.partners.find((x) => x.id === p.id)!.name = next;
+      for (const s of d.series) if (s.opponent.toLowerCase() === old.toLowerCase()) s.opponent = next;
+    });
+    if (filter.opponent.toLowerCase() === old.toLowerCase()) setFilter({ ...filter, opponent: next });
+  };
+  const removeRow = (label: string, fn: (x: Partner) => void) => remove(label, (d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
   const ensure = (x: Partner) => { if (!x.players.length) x.players.push({ name: "", role: "" }); };
   const edit = (fn: (x: Partner) => void) => update((d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
   const recent = data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   return (
     <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex h-[64px] shrink-0 items-center gap-3 border-b border-line px-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold">{initials(p.name)}</span>
-        <Input value={p.name} onChange={(e) => edit((x) => (x.name = e.target.value))} className="h-[32px] border-transparent px-1 text-[15px] font-semibold hover:border-line" />
-        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}><X size={16} /></Button>
-      </div>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 p-4">
+      <PanelHead
+        onClose={onClose}
+        title={
+          <span className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold">{initials(p.name)}</span>
+            <Input aria-label="Team name" value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && rename()} className="h-[32px] border-transparent px-1 text-[16px] font-semibold hover:border-line" />
+          </span>
+        }
+      />
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 py-4 pr-1.5 pl-4">
         <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
           <Label>Skill</Label>
           <Input value={p.skill} placeholder="e.g. Masters" onChange={(e) => edit((x) => (x.skill = e.target.value))} />
@@ -118,9 +137,9 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           </div>
         </div>
         <StringList label="Discord" values={p.discords} placeholder="Contact" mono={false}
-          set={(fn) => edit((x) => fn(x.discords))} />
+          set={(fn) => edit((x) => fn(x.discords))} drop={(i, v) => removeRow(`Removed ${v}`, (x) => { x.discords.splice(i, 1); })} />
         <StringList label="Battletag" values={p.tags} placeholder="Name#1234" mono copyAll
-          set={(fn) => edit((x) => fn(x.tags))} />
+          set={(fn) => edit((x) => fn(x.tags))} drop={(i, v) => removeRow(`Removed ${v}`, (x) => { x.tags.splice(i, 1); })} />
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
             <Label>Roster</Label>
@@ -133,7 +152,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
               <Select value={pl.role} onChange={(e) => edit((x) => { ensure(x); x.players[i].role = e.target.value as typeof pl.role; })} className="h-[30px] w-[118px] shrink-0">
                 <option value="">Role</option><option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
               </Select>
-              <Button size="icon-sm" variant="ghost" aria-label="Remove player" onClick={() => edit((x) => { x.players.splice(i, 1); })}><X size={14} /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Remove player" onClick={() => (pl.name ? removeRow(`Removed ${pl.name}`, (x) => { x.players.splice(i, 1); }) : edit((x) => { x.players.splice(i, 1); }))}><X size={14} /></Button>
             </div>
           ))}
         </div>
@@ -142,10 +161,10 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           {recent.map((s) => {
             const sc = seriesScore(gamesOf(data, s.id));
             return (
-              <div key={s.id} className="flex h-8 items-center justify-between">
+              <button key={s.id} type="button" title="Open in the Log" onClick={() => openSeries(s.id)} className="-mx-2 flex h-8 items-center justify-between rounded-md px-2 hover:bg-muted">
                 <span className="text-fg2">{fmtDate(s.date)}</span>
                 <ResultChip res={sc.res} text={sc.res ? `${sc.res} ${sc.w}–${sc.l}${sc.d ? `–${sc.d}` : ""}` : "–"} />
-              </div>
+              </button>
             );
           })}
           {!recent.length && <Empty className="h-10 text-[12px]">{NOTHING}</Empty>}
@@ -160,9 +179,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           />
         </div>
         <div>
-          {confirm
-            ? <div className="flex gap-2"><Button size="sm" variant="danger" onClick={() => { update((d) => { d.partners = d.partners.filter((x) => x.id !== p.id); }); onClose(); }}>Remove team</Button><Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Keep</Button></div>
-            : <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}><Trash2 size={13} />Remove team</Button>}
+          <Button size="sm" variant="ghost" onClick={() => { remove(`Removed ${p.name}`, (d) => { d.partners = d.partners.filter((x) => x.id !== p.id); }); onClose(); }}><Trash2 size={13} />Remove team</Button>
         </div>
       </div>
     </Card>
@@ -170,8 +187,8 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
 }
 
 /** A list of text values that starts with one empty box; each value has copy built in. */
-function StringList({ label, values, placeholder, mono, copyAll, set }: {
-  label: string; values: string[]; placeholder: string; mono: boolean; copyAll?: boolean; set: (fn: (list: string[]) => void) => void;
+function StringList({ label, values, placeholder, mono, copyAll, set, drop }: {
+  label: string; values: string[]; placeholder: string; mono: boolean; copyAll?: boolean; set: (fn: (list: string[]) => void) => void; drop: (i: number, value: string) => void;
 }) {
   const shown = values.length ? values : [""];
   const ensure = (list: string[]) => { if (!list.length) list.push(""); };
@@ -187,7 +204,7 @@ function StringList({ label, values, placeholder, mono, copyAll, set }: {
       {shown.map((v, i) => (
         <div key={i} className="flex items-center gap-2">
           <InputCopy value={v} placeholder={placeholder} onChange={(t) => set((l) => { ensure(l); l[i] = t; })} className="flex-1" inputClassName={cx("h-[30px]", mono && "font-mono text-[12px]")} title={`Copy ${label.toLowerCase()}`} />
-          {shown.length > 1 && <Button size="icon-sm" variant="ghost" aria-label="Remove" onClick={() => set((l) => { l.splice(i, 1); })}><X size={14} /></Button>}
+          {shown.length > 1 && <Button size="icon-sm" variant="ghost" aria-label="Remove" onClick={() => (v.trim() ? drop(i, v) : set((l) => { l.splice(i, 1); }))}><X size={14} /></Button>}
         </div>
       ))}
     </div>

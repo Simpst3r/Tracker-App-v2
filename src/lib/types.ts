@@ -10,6 +10,8 @@ export interface ModeDef {
   name: string;
   color: string;
   scoring: Scoring;
+  /** Payload modes only: attackers take point A before there is a payload (Hybrid). Unset = by name. */
+  capFirst?: boolean;
   icon?: string; // data URL; falls back to built-in glyph
 }
 
@@ -96,7 +98,8 @@ export interface PointRound {
 
 export interface Attack {
   caps: number; // 0..3, 3 = completed
-  meters: number | null; // past last captured point
+  meters: number | null; // payload distance since the last captured point (or the start); more is always better
+  pct?: number | null; // Hybrid with no point taken: how much of A was captured, 0-99
   time: string; // time left, mm:ss
 }
 
@@ -171,6 +174,11 @@ export interface Comp {
 
 export interface TeamData {
   teamName: string;
+  /** League or event the team is in; empty = tournament of the newest match. */
+  event?: string;
+  /** Hand-set abbreviations for the collapsed sidebar; empty = made from the names. */
+  shortName?: string;
+  shortEvent?: string;
   players: Player[];
   series: Series[];
   games: Game[];

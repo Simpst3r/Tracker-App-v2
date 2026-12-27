@@ -1,8 +1,10 @@
+import { X } from "lucide-react";
 import { useMemo } from "react";
 import { useTeam } from "../lib/store";
-import { cx, Input, Select, TOP_TEXT } from "./ui";
+import { defaultFilter } from "../lib/stats";
+import { Button, cx, Input, Select, TOP_TEXT } from "./ui";
 
-export function FilterBar({ showWorth = false, showType = true }: { showWorth?: boolean; showType?: boolean }) {
+export function FilterBar({ showWorth = false, legend = true }: { showWorth?: boolean; legend?: boolean }) {
   const { cfg, data, filter: f, setFilter } = useTeam();
   const opponents = useMemo(() => [...new Set(data.series.map((s) => s.opponent).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [data.series]);
   const tournaments = useMemo(() => {
@@ -16,8 +18,7 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
 
   return (
     <div className="flex h-[34px] shrink-0 items-center gap-2">
-      {showType && (
-        <div className="inline-flex h-[34px] shrink-0 gap-0.5 rounded-lg bg-muted p-[3px]">
+      <div className="inline-flex h-[34px] shrink-0 gap-0.5 rounded-lg bg-muted p-[3px]">
           <button type="button" className={seg(f.type === "all")} onClick={() => setFilter({ ...f, type: "all", tournament: "" })}>All</button>
           <button type="button" className={seg(f.type === "Scrim")} onClick={() => setFilter({ ...f, type: "Scrim", tournament: "" })}>Scrims</button>
           <select
@@ -32,8 +33,7 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
             <option value="m:">Matches</option>
             {tournaments.map((t) => <option key={t} value={`m:${t}`}>{t}</option>)}
           </select>
-        </div>
-      )}
+      </div>
       <Select aria-label="Opponent" value={f.opponent} onChange={(e) => setFilter({ ...f, opponent: e.target.value })} className="w-[160px]">
         <option value="">Any opponent</option>
         {opponents.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -52,18 +52,19 @@ export function FilterBar({ showWorth = false, showType = true }: { showWorth?: 
           <Input type="date" aria-label="To" value={f.to} onChange={(e) => setFilter({ ...f, to: e.target.value })} className="w-[136px]" />
         </>
       )}
-      <div className="ml-auto flex shrink-0 items-center gap-4 text-[12px] text-sub">
-        <Sw cls="bg-[var(--tile-good)] border-good-line" label={`${L.green}%+`} />
-        <Sw cls="bg-[var(--tile-mid)] border-mid-line" label={`${L.yellow}–${L.green - 1}%`} />
-        <Sw cls="bg-[var(--tile-bad)] border-bad-line" label={`Under ${L.yellow}%`} />
+      {(f.type !== "all" || f.opponent || f.range !== "all") && (
+        <Button size="icon-sm" variant="ghost" title="Clear filters" aria-label="Clear filters" onClick={() => setFilter(defaultFilter())}><X size={14} /></Button>
+      )}
+      {legend && <div className="ml-auto flex shrink-0 items-center gap-4 text-[12px] text-sub">
+        <Sw cls="bg-[var(--tile-good)] border-[color:var(--tile-good-line)]" label={`${L.green}%+`} />
+        <Sw cls="bg-[var(--tile-mid)] border-[color:var(--tile-mid-line)]" label={`${L.yellow}–${L.green - 1}%`} />
+        <Sw cls="bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]" label={`Under ${L.yellow}%`} />
         {showWorth && (
-          <span className="flex items-center gap-1.5">
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-bad text-[9px] font-bold text-white">!</span>Worth a look
-          </span>
+          <span className="font-medium text-bad" title="Red text on a map tile says why it is worth a look">Worth a look</span>
         )}
         <span className={TOP_TEXT} title="In each list, the 2 records with the most games played">Most played</span>
         <span className="text-faint">Faded = under {L.minGames}</span>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { FilterBar } from "../components/FilterBar";
 import { Card, NOTHING, CardHead, cx, PageHead, Pct, RecText, TopGroup, useTone } from "../components/ui";
 import { Fragment } from "react";
 import { applyFilter, byPct, byPctAsc, groupRec, views, type Rec } from "../lib/stats";
+import { useKeepScroll } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 
 export function BansPage() {
@@ -28,6 +29,7 @@ export function BansPage() {
 
 function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows: { hero: string; rec: Rec }[] }) {
   const tone = useTone();
+  const scroll = useKeepScroll<HTMLDivElement>(`bans.${side}`);
   const { cfg } = useTeam();
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const groups = (["T", "D", "S"] as (Role | "")[]).concat("").map((role) => ({ role, rows: rows.filter((r) => (roleOf.get(r.hero) ?? "") === role) })).filter((g) => g.rows.length);
@@ -39,7 +41,7 @@ function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows:
         sub={sub}
         className={cx("border-b", side === "us" ? "border-us-line bg-us-bg" : "border-them-line bg-them-bg")}
       />
-      <div className="scroll-y min-h-0">
+      <div ref={scroll} className="scroll-fit min-h-0">
         <table className="t">
           <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 120 }} /><col style={{ width: 80 }} /></colgroup>
           <thead><tr><th>Hero</th><th className="n">Times</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>

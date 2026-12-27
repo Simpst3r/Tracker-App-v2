@@ -4,7 +4,7 @@
 import type { Cell } from "./workbook";
 import type { Attack, Config, Game, Scoring, TeamData } from "./types";
 import { fmtWL, objectives, record, seriesScore, tone, views, type Rec, type View } from "./stats";
-import { reachShort } from "./score";
+import { payloadScored, reachShort } from "./score";
 
 export interface Style {
   b?: boolean; i?: boolean; color?: string; fill?: string; align?: "left" | "center" | "right";
@@ -163,7 +163,6 @@ function mapStats(data: TeamData, cfg: Config, vs: View[]): ViewSheet {
 /* ---------- Match log ---------- */
 
 type Pt = [string, Cell, Cell];
-const dash = (t: string) => t.replace(/−/g, "-");
 
 function pointsOf(g: Game, scoring: Scoring): Pt[] {
   if (scoring === "control" || scoring === "flashpoint") {
@@ -175,9 +174,9 @@ function pointsOf(g: Game, scoring: Scoring): Pt[] {
     return [["Push", f(g.pushUsFull, g.pushUs), f(g.pushThemFull, g.pushThem)]];
   }
   if (scoring === "payload") {
-    if (g.us.caps === 0 && g.them.caps === 0 && g.us.meters === null && g.them.meters === null) return [];
+    if (!payloadScored(g)) return [];
     const rounds: { us: Attack; them: Attack }[] = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
-    return rounds.map((r, i) => [i === 0 ? "Payload" : `OT ${i}`, dash(reachShort(r.us)), dash(reachShort(r.them))]);
+    return rounds.map((r, i) => [i === 0 ? "Payload" : `OT ${i}`, reachShort(r.us), reachShort(r.them)]);
   }
   return [];
 }

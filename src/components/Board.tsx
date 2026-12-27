@@ -1,66 +1,76 @@
 import { useEffect, useRef } from "react";
 import { useTeam } from "../lib/store";
-import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Rec, type View } from "../lib/stats";
+import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Flag, type Rec, type View } from "../lib/stats";
 import { ROLE_NAMES } from "../lib/defaults";
-import type { Role } from "../lib/types";
+import type { ModeDef, Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon, useArtOf } from "./art";
-import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneText, toneTile, useTone } from "./ui";
 
-/** Column per mode, a tinted tile per map played. Click a tile to pick it, click again to clear. */
-export function ModeBoard({ vs, sel, onPick }: { vs: View[]; sel?: string | null; onPick?: (map: string | null) => void }) {
-  const { cfg } = useTeam();
-  const tone = useTone();
-  const artOf = useArtOf();
-  // Modes with no games in view are left out entirely.
-  const modes = cfg.modes.filter((m) => vs.some((v) => v.mode === m.name));
-  if (!modes.length) return <Empty className="text-[12px]">{NOTHING}</Empty>;
+/** One map: name, win % and record on a tile outlined by result. Same tile on every page. */
+function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
+  const tn = useTone()(rec);
+  const art = useArtOf()(map);
   return (
-    <TopGroup recs={modes.filter((m) => m.name !== ALWAYS_PLAYED).map((m) => record(vs.filter((v) => v.mode === m.name)))}>
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
-      {modes.map((m) => {
-        const list = vs.filter((v) => v.mode === m.name);
-        const rec = record(list);
-        const tiles = [...groupRec(list, (v) => v.g.map).entries()].map(([map, r]) => ({ map, rec: r })).sort(byPct);
-        return (
-          <div key={m.name} className="flex min-w-0 flex-col gap-2">
+    <button
+      type="button"
+      data-item={map}
+      onClick={onClick}
+      style={art.style}
+      title={flags.length ? `${map} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : map}
+      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
+    >
+      <span className="flex items-center gap-2">
+        <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{map}</span>
+        <span className={cx("shrink-0 font-semibold", toneText[tn])}>{rec.n ? `${pct(rec)}%` : "–"}</span>
+      </span>
+      <span className="flex items-center gap-2 text-[11px]">
+        <span className="min-w-0 flex-1 truncate font-medium text-bad">
+          {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
+        </span>
+        <RecText rec={rec} />
+      </span>
+    </button>
+  );
+}
+
+const NO_FLAGS: Flag[] = [];
+/** Modes and their maps in view, best first. Nothing unplayed is listed. */
+export function boardColumns(vs: View[], modes: ModeDef[]) {
+  return modes.map((mode) => {
+    const list = vs.filter((v) => v.mode === mode.name);
+    const maps = new Map<string, View[]>();
+    for (const v of list) { if (!maps.has(v.g.map)) maps.set(v.g.map, []); maps.get(v.g.map)!.push(v); }
+    return { mode, rec: record(list), tiles: [...maps].map(([map, l]) => ({ map, list: l, rec: record(l) })).sort(byPct) };
+  }).filter((c) => c.tiles.length);
+}
+
+/** Column per mode, a tile per map played. Click a tile to pick it, click again to clear. */
+export function ModeBoard({ vs, sel, onPick, flagsOf }: { vs: View[]; sel: string | null; onPick: (map: string | null) => void; flagsOf?: (list: View[]) => Flag[] }) {
+  const { cfg } = useTeam();
+  const columns = boardColumns(vs, cfg.modes);
+  if (!columns.length) return <Empty>{NOTHING}</Empty>;
+  return (
+    // Control is always played (every series opens on it), so its header never gets the highlight.
+    <TopGroup recs={columns.filter((c) => c.mode.name !== ALWAYS_PLAYED).map((c) => c.rec)}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+        {columns.map((c) => (
+          <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
             <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
               <div className="flex items-center gap-2">
-                <ModeIcon mode={m.name} size={22} />
-                <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
-                <Pct rec={rec} className="shrink-0" />
+                <ModeIcon mode={c.mode.name} size={22} />
+                <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
+                <Pct rec={c.rec} className="text-[15px]" />
               </div>
-              <div className="flex justify-end"><RecText rec={rec} noTop={m.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
+              <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
             </div>
-            <TopGroup recs={tiles.map((t) => t.rec)}>
-            {tiles.map((t) => {
-              const tn = tone(t.rec);
-              const Tag = onPick ? "button" : "div";
-              const art = artOf(t.map);
-              return (
-                <Tag
-                  key={t.map}
-                  {...(onPick ? { type: "button" as const, onClick: () => onPick(sel === t.map ? null : t.map) } : {})}
-                  style={art.style}
-                  className={cx(
-                    art.className,
-                    "flex h-[46px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left",
-                    toneTile[tn],
-                    sel === t.map && "ring-2 ring-primary",
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{t.map}</span>
-                    <span className={cx("shrink-0 font-semibold", toneText[tn])}>{pct(t.rec)}%</span>
-                  </span>
-                  <span className="flex justify-end"><RecText rec={t.rec} className="text-[11px]" /></span>
-                </Tag>
-              );
-            })}
+            <TopGroup recs={c.tiles.map((t) => t.rec)}>
+              {c.tiles.map((t) => (
+                <MapTile key={t.map} map={t.map} rec={t.rec} flags={flagsOf?.(t.list) ?? NO_FLAGS} active={sel === t.map} onClick={() => onPick(sel === t.map ? null : t.map)} />
+              ))}
             </TopGroup>
           </div>
-        );
-      })}
-    </div>
+        ))}
+      </div>
     </TopGroup>
   );
 }
@@ -108,7 +118,7 @@ export function AgainstHead({ title, map, onClear }: { title: string; map: strin
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (map) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [map]);
   return (
-    <span ref={ref} className="flex h-6 scroll-mt-2 items-center gap-2 text-[12px] text-sub">
+    <span ref={ref} className="flex h-6 shrink-0 scroll-mt-2 items-center gap-2 text-[12px] text-sub">
       {title}
       {map && (
         <button type="button" onClick={onClear} title="Show all maps" className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-muted px-2 text-[11px] font-medium text-fg2 hover:bg-card">

@@ -1,30 +1,31 @@
 import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
 import { ROLE_NAMES } from "../lib/defaults";
-import { Button, cx, Input, InputCopy, Kbd, Label, Popover, Seg, Select, TINT } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
-import { blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
-import { canDraw, deriveResult, payloadSummary } from "../lib/score";
+import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
+import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
 import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
 import { SLOT_ROLES } from "../lib/types";
+import { uid } from "../lib/workbook";
 import { ReviewFlag } from "../components/ReviewFlag";
 
 
 export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; onClose: () => void; onDone?: () => void }) {
-  const { data, cfg, setCfg, update } = useTeam();
+  const { data, cfg, setCfg, update, remove } = useTeam();
   const s = data.series.find((x) => x.id === seriesId);
   const games = useMemo(() => gamesOf(data, seriesId), [data, seriesId]);
   const [tab, setTab] = useState(0);
   const usBox = useRef<HTMLDivElement>(null);
   const themBox = useRef<HTMLDivElement>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [newTour, setNewTour] = useState<string | null>(null);
 
-  useEffect(() => { setTab(0); setConfirmDel(false); }, [seriesId]);
+  useEffect(() => { setTab(0); }, [seriesId]);
   useEffect(() => { if (tab >= games.length && games.length) setTab(games.length - 1); }, [games.length, tab]);
 
   const g = games[Math.min(tab, games.length - 1)];
@@ -37,12 +38,9 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     update((d) => { const x = d.games.find((y) => y.id === g.id); if (x) fn(x, d); });
   };
   /** Score edits also set the result when the score decides it. */
-  const editScore = (fn: (g: Game) => void) => editGame((x, d) => {
-    fn(x);
+  const editScore = (fn: (g: Game) => void) => editGame((x) => {
     const def = cfg.maps.find((m) => m.name === x.map);
-    const sc = cfg.modes.find((m) => m.name === def?.mode)?.scoring;
-    if (sc) { const r = deriveResult(x, sc); if (r) x.result = r; }
-    void d;
+    applyScore(x, cfg.modes.find((m) => m.name === def?.mode)?.scoring, fn);
   });
   const editSeries = (fn: (x: Series) => void) => update((d) => { const x = d.series.find((y) => y.id === seriesId); if (x) fn(x); });
 
@@ -77,36 +75,28 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   const played = score.w + score.l + score.d;
   const isMatch = s.type === "Match";
   const tournaments = cfg.tags.map((t) => t.name).filter((t) => t !== "Scrim");
+  // A scrim against a team that is not in Partners yet offers to add it, once its name is typed.
+  const newTeam = !isMatch && !naming && s.opponent.trim() && !data.partners.some((p) => p.name.toLowerCase() === s.opponent.trim().toLowerCase());
   const opponents = [...new Set([...data.partners.map((p) => p.name), ...data.series.map((x) => x.opponent)].filter(Boolean))].sort();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="m-0 truncate text-[15px] font-semibold">{s.type} vs {s.opponent || "…"}</h2>
-            {s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}
-          </div>
-          <p className="m-0 mt-0.5 text-[12px] text-sub">{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</p>
-        </div>
-        <div className="flex items-center gap-1">
-          {onDone && !confirmDel && <Button size="sm" onClick={onDone} title="Back to the read-only view">Done</Button>}
-          {confirmDel ? (
-            <>
-              <Button size="sm" variant="danger" onClick={() => { update((d) => deleteSeries(d, seriesId)); onClose(); }}>Delete series</Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)}>Keep</Button>
-            </>
-          ) : (
-            <Button size="icon-sm" variant="ghost" title="Delete series" onClick={() => setConfirmDel(true)}><Trash2 size={15} /></Button>
-          )}
-          <Button size="icon-sm" variant="ghost" title="Close" onClick={onClose}><X size={16} /></Button>
-        </div>
-      </div>
+      <PanelHead
+        title={`${s.type} vs ${s.opponent || "…"}`}
+        sub={<><span>{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</span>{s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}</>}
+        onClose={onClose}
+        right={
+          <>
+            {onDone && <Button size="sm" onClick={onDone} title="Back to the read-only view (Esc)">Done</Button>}
+            <Button size="icon-sm" variant="ghost" title="Delete series" onClick={() => { remove(`Deleted ${s.type.toLowerCase()} vs ${s.opponent || "no opponent"}`, (d) => deleteSeries(d, seriesId)); onClose(); }}><Trash2 size={15} /></Button>
+          </>
+        }
+      />
 
-      <div className="scroll-y min-h-0 flex-1 px-4 py-4">
+      <div className="scroll-y min-h-0 flex-1 py-4 pr-1.5 pl-4">
         <div className="flex flex-col gap-4">
           {/* Series fields */}
-          <div className="grid grid-cols-[124px_136px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
+          <div className="grid grid-cols-[136px_132px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
             <div className="flex flex-col gap-1.5">
               <Label>Type</Label>
               <Seg
@@ -121,8 +111,19 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
               <DatePicker value={s.date || today()} onChange={(d) => editSeries((x) => (x.date = d))} icon={<CalendarDays size={14} className="text-sub" />} />
             </div>
             <div className={cx("flex flex-col gap-1.5", !isMatch && "col-span-2")}>
-              <Label>Opponent</Label>
-              <ComboInput value={s.opponent} options={opponents} placeholder="Team name" autoFocus={!s.opponent} onChange={(v) => editSeries((x) => (x.opponent = v))} />
+              <div className="flex h-[18px] items-center justify-between gap-2">
+                <Label>Opponent</Label>
+                {newTeam && (
+                  <button
+                    type="button"
+                    className="flex h-[18px] items-center gap-1 rounded text-[12px] font-medium text-[color:var(--match)] hover:underline"
+                    onClick={() => update((d) => d.partners.push({ id: uid(), name: s.opponent.trim(), rating: "", skill: "", discords: [], tags: [], note: "", players: [] }))}
+                  >
+                    <Plus size={12} />Add to Partners
+                  </button>
+                )}
+              </div>
+              <ComboInput onFocus={() => setNaming(true)} onBlur={() => setNaming(false)} value={s.opponent} options={opponents} placeholder="Team name" autoFocus={!s.opponent} onChange={(v) => editSeries((x) => (x.opponent = v))} />
             </div>
             {isMatch && (
               <div className="flex flex-col gap-1.5">
@@ -180,11 +181,11 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                   {(canDraw(scoring) ? (["W", "L", "D"] as const) : (["W", "L"] as const)).map((r) => (
                     <ResultBtn key={r} r={r} on={g.result === r} onClick={() => editGame((x) => (x.result = x.result === r ? "" : r))} />
                   ))}
-                  <Button size="icon-sm" variant="ghost" title="Remove this map" onClick={() => update((d) => deleteGame(d, g.id))}><Trash2 size={14} /></Button>
+                  <Button size="icon-sm" variant="ghost" title="Remove this map" onClick={() => remove(`Deleted ${g.map || `map ${g.order}`}`, (d) => deleteGame(d, g.id))}><Trash2 size={14} /></Button>
                 </div>
               </div>
 
-              {g.map && <ScoreEntry g={g} scoring={scoring} points={mapDef?.points ?? []} edit={editScore} />}
+              {g.map && <ScoreEntry g={g} scoring={scoring} hybrid={capFirst(mode)} points={mapDef?.points ?? []} edit={editScore} />}
 
               <div className="grid grid-cols-2 gap-4">
                 <Lineup side="ours" g={g} editGame={editGame} box={usBox} cover={themBox} />
@@ -225,22 +226,20 @@ function MapTab({ g, i, active, onClick }: { g: Game; i: number; active: boolean
   const def = useMapDef(g.map);
   const mode = useMode(def?.mode ?? "");
   const c = mode?.color ?? "#a1a1aa";
-  const bar = active ? "var(--primary)" : g.result === "W" ? "var(--good)" : g.result === "L" ? "var(--bad)" : g.result === "D" ? "var(--faint)" : "var(--line)";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cx("flex h-[58px] flex-col gap-1 rounded-lg border bg-card p-1 text-left", active ? "border-primary" : "border-line hover:bg-muted")}
+      className={cx("flex h-[58px] flex-col justify-center gap-1 rounded-lg border p-1 text-left", resTile(g.result), active && SEL_TILE)}
     >
       <span
-        className="flex h-[26px] w-full items-center justify-center truncate rounded-[5px] border px-1 text-[11px] font-semibold"
-        style={{ background: `${c}1f`, color: c, borderColor: `${c}55` }}
+        className="tinted flex h-[26px] w-full items-center justify-center truncate rounded-[5px] border px-1 text-[11px] font-semibold"
+        style={{ "--c": c } as CSSProperties}
         title={g.map}
       >
         <span className="truncate">{g.map ? shortMap(g.map, def) : "Map"}</span>
       </span>
       <span className="truncate px-0.5 text-[11px] text-sub">{i + 1} · {active ? "Editing" : g.result || "–"}</span>
-      <span className="h-[3px] rounded" style={{ background: bar }} />
     </button>
   );
 }
@@ -268,13 +267,14 @@ const CHIP_OFF = "border-line bg-card text-sub hover:bg-muted";
 const CHIP_GOOD = "border-good bg-good-bg text-good";
 const CHIP_BAD = "border-bad bg-bad-bg text-bad";
 
-function WL({ value, onChange, fill }: { value: "W" | "L" | ""; onChange: (v: "W" | "L" | "") => void; fill?: boolean }) {
+function WL({ value, onChange, fill, disabled }: { disabled?: boolean; value: "W" | "L" | ""; onChange: (v: "W" | "L" | "") => void; fill?: boolean }) {
   return (
     <div className={cx("flex gap-1", fill && "[&>button]:flex-1")}>
       {(["W", "L"] as const).map((r) => (
         <button
           key={r}
           type="button"
+          disabled={disabled}
           onClick={() => onChange(value === r ? "" : r)}
           className={cx(
             "h-[28px] min-w-[36px] rounded-md border text-[12px] font-semibold",
@@ -292,7 +292,7 @@ function WL({ value, onChange, fill }: { value: "W" | "L" | ""; onChange: (v: "W
 
 const numOrNull = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
 
-function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; points: string[]; edit: (fn: (g: Game) => void) => void }) {
+function ScoreEntry({ g, scoring, hybrid, points, edit }: { g: Game; scoring: Scoring; hybrid: boolean; points: string[]; edit: (fn: (g: Game) => void) => void }) {
   if (scoring === "control" || scoring === "flashpoint") {
     // Every point of the map is listed; mark each one played as W or L. Unmarked points were not played
     // and stay out of the read-only views. Marking order is kept (Flashpoint capture order).
@@ -305,15 +305,17 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
       else x.points.push({ point: pt, result });
       x.points = x.points.filter((p) => p.point);
     });
+    const need = scoring === "control" ? CONTROL_WIN : FLASH_WIN, sc = pointsScore(g);
+    const over = sc.w >= need || sc.l >= need; // someone has won: the points left were not played
     if (!all.length) return <span className="text-[12px] text-faint">Add point names for this map in Settings → Maps & modes</span>;
     return (
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(all.length, 3)}, minmax(0, 1fr))` }}>
         {all.map((pt) => {
           const r = resultOf(pt);
           return (
-            <div key={pt} className={cx("flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5", r ? "border-line" : "border-dashed border-line")}>
+            <div key={pt} className={cx("flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5", r ? "border-line" : "border-dashed border-line", !r && over && "pointer-events-none opacity-45")}>
               <span className={cx("truncate text-center text-[12px] font-medium", !r && "text-sub")} title={pt}>{pt}</span>
-              <WL value={r} onChange={(v) => setPoint(pt, v)} fill />
+              <WL value={r} onChange={(v) => setPoint(pt, v)} fill disabled={!r && over} />
             </div>
           );
         })}
@@ -338,8 +340,8 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
     );
     return (
       <div className="grid grid-cols-2 gap-4">
-        {side("Us", g.pushUs, g.pushUsFull, (v) => edit((x) => (x.pushUs = v)), (b) => edit((x) => (x.pushUsFull = b)), CHIP_GOOD)}
-        {side("Them", g.pushThem, g.pushThemFull, (v) => edit((x) => (x.pushThem = v)), (b) => edit((x) => (x.pushThemFull = b)), CHIP_BAD)}
+        {side("Us", g.pushUs, g.pushUsFull, (v) => edit((x) => (x.pushUs = v)), (b) => edit((x) => { x.pushUsFull = b; if (b) x.pushThemFull = false; }), CHIP_GOOD)}
+        {side("Them", g.pushThem, g.pushThemFull, (v) => edit((x) => (x.pushThem = v)), (b) => edit((x) => { x.pushThemFull = b; if (b) x.pushUsFull = false; }), CHIP_BAD)}
       </div>
     );
   }
@@ -353,7 +355,7 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
             <button
               key={c}
               type="button"
-              onClick={() => set((x) => { x.caps = x.caps === i + 1 ? i : i + 1; if (x.caps >= 3) x.meters = null; })}
+              onClick={() => set((x) => { x.caps = x.caps === i + 1 ? i : i + 1; if (x.caps >= 3 || (hybrid && !x.caps)) x.meters = null; if (x.caps) x.pct = null; if (x.caps < 3) x.time = ""; })}
               className={cx("h-[28px] w-[36px] rounded-md border text-[12px] font-semibold", a.caps > i ? on : CHIP_OFF)}
             >
               {c}
@@ -362,8 +364,18 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="w-[64px] shrink-0 text-[12px] text-sub">Meters</span>
-        <Input type="number" min="0" step="1" disabled={a.caps >= 3} value={a.meters ?? ""} placeholder={a.caps >= 3 ? "–" : "past last point"} onChange={(e) => set((x) => (x.meters = numOrNull(e.target.value)))} className="h-[30px]" />
+        {hybrid && !a.caps ? (
+          <>
+            {/* No payload before A on Hybrid: how much of A was captured decides it. */}
+            <span className="w-[64px] shrink-0 text-[12px] text-sub">A taken</span>
+            <Input type="number" min="0" max="99" step="1" value={a.pct ?? ""} placeholder="% of A" onChange={(e) => set((x) => { const n = numOrNull(e.target.value); x.pct = n === null ? null : Math.max(0, Math.min(99, Math.round(n))); x.meters = null; })} className="h-[30px]" />
+          </>
+        ) : (
+          <>
+            <span className="w-[64px] shrink-0 text-[12px] text-sub">Meters</span>
+            <Input type="number" min="0" step="0.1" disabled={a.caps >= 3} value={a.meters ?? ""} placeholder={a.caps >= 3 ? "–" : a.caps ? `past ${"ABC"[a.caps - 1]}` : "from start"} onChange={(e) => set((x) => (x.meters = numOrNull(e.target.value)))} className="h-[30px]" />
+          </>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <span className="w-[64px] shrink-0 text-[12px] text-sub">Time left</span>
@@ -392,16 +404,16 @@ function ScoreEntry({ g, scoring, points, edit }: { g: Game; scoring: Scoring; p
         </div>
       ))}
       {(() => {
-        const last = g.ot?.length ? g.ot[g.ot.length - 1] : g;
-        return last.us.caps >= 3 && last.them.caps >= 3 ? (
+        return needsOvertime(g) ? (
           <Button size="sm" className="self-start" title="Both teams finished: add the round played with the banked time"
-            onClick={() => edit((x) => { x.ot = [...(x.ot ?? []), { us: { caps: 0, meters: null, time: "" }, them: { caps: 0, meters: null, time: "" } }]; })}>
+            onClick={() => edit((x) => { x.ot = [...(x.ot ?? []), { us: blankAttack(), them: blankAttack() }]; })}>
             <Plus size={13} />Overtime round
           </Button>
         ) : null;
       })()}
       <div className="h-4 text-[12px] font-medium text-sub">
-        {sum.res && <>{sum.pre}<span className="text-us">{sum.us}</span> vs <span className="text-them">{sum.them}</span></>}
+        {payloadScored(g) && <>{sum.pre}<span className="text-us">{sum.us}</span> vs <span className="text-them">{sum.them}</span></>}
+        {payloadScored(g) && !sum.res && <span className="text-mid"> · {needsOvertime(g) ? "Both finished, so the extra round decides it" : "Same distance, so pick the result"}</span>}
       </div>
     </div>
   );

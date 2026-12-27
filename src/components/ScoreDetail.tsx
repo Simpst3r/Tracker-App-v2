@@ -1,6 +1,6 @@
 import { Ban, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { scoreShort, SEP } from "../lib/score";
+import { reachRest, scoreShort, SEP } from "../lib/score";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES, type Attack, type Game, type Scoring } from "../lib/types";
 import { Portrait, RoleIcon } from "./art";
@@ -47,9 +47,7 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
     <span className={cx("flex h-[30px] min-w-0 items-center gap-2 rounded-lg border px-1.5", which === "us" ? "border-us-line bg-us-bg" : "border-them-line bg-them-bg")}>
       <span className="flex shrink-0 gap-1">{["A", "B", "C"].map((c, i) => <span key={c} className={cx(CHIP, a.caps > i ? on : OFF)}>{c}</span>)}</span>
       <span className="truncate text-[12px] text-fg2">
-        {a.caps >= 3 ? (a.time ? `Full, ${a.time} left` : "Full")
-          : a.caps === 0 ? (a.meters ? `${a.meters}m short of A` : "No progress")
-          : a.meters ? `+${a.meters}m past ${"ABC"[a.caps - 1]}` : `Held at ${"ABC"[a.caps - 1]}`}
+        {reachRest(a)}
       </span>
     </span>
   );
@@ -78,8 +76,8 @@ export function LineupDetail({ g, tint = true }: { g: Game; tint?: boolean }) {
     <span className="flex min-w-0 items-center gap-0.5" title={list.length > 1 ? `Swapped: ${list.join(" › ")}` : list[0]}>
       {list.length ? list.map((h, k) => (
         <span key={h} className="flex shrink-0 items-center gap-0.5">
-          {k > 0 && <span className="text-[10px] text-faint">›</span>}
-          <Portrait hero={h} size={k ? 20 : 26} />
+          {k > 0 && list.length < 3 && <span className="text-[10px] text-faint">›</span>}
+          <Portrait hero={h} size={!k ? 26 : list.length < 3 ? 20 : 16} />
         </span>
       )) : <span className="flex w-[26px] justify-center text-[12px] text-faint">–</span>}
     </span>
@@ -143,8 +141,8 @@ export function ReplayCode({ code, className, onArt }: { code: string; className
 }
 
 /** Short score text. On Push only our distance is colored: green if we won the map, red if we lost. */
-export function ScoreText({ g, scoring, onArt }: { g: Game; scoring: Scoring; onArt?: boolean }) {
-  const text = scoreShort(g, scoring);
+export function ScoreText({ g, scoring, onArt, tight }: { g: Game; scoring: Scoring; onArt?: boolean; tight?: boolean }) {
+  const text = scoreShort(g, scoring, tight);
   if (!text) return <>–</>;
   if (scoring !== "push") return <>{text}</>;
   const [us, them] = text.split(SEP);

@@ -6,6 +6,7 @@ import { SLOT_ROLES } from "./types";
 import { addDays, today } from "./stats";
 import { uid } from "./workbook";
 import { FACEIT_S10_POOL } from "./defaults";
+import { capFirst } from "./score";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -71,7 +72,7 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
   const s10 = cfg.maps.filter((m) => FACEIT_S10_POOL.includes(m.name));
   const pool = s10.length >= 10 ? s10 : cfg.maps.filter((m) => m.inPool);
   const modeOf = new Map(cfg.modes.map((m) => [m.name, m]));
-  const scoringOf = (map: string) => modeOf.get(pool.find((m) => m.name === map)?.mode ?? "")?.scoring ?? "control";
+  const scoringOf = (map: string) => modeOf.get(cfg.maps.find((m) => m.name === map)?.mode ?? "")?.scoring ?? "control";
   const mapStrength = new Map(pool.map((m) => [m.name, (r() - 0.5) * 0.45]));
   const oppStrength = new Map([...PARTNERS.map((p) => p[0]), ...MATCH_TEAMS].map((t) => [t, (r() - 0.5) * 0.3]));
   const archStrength = new Map(ARCHETYPES.map(([n]) => [n, (r() - 0.5) * 0.25]));
@@ -128,7 +129,13 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     });
   };
 
-  const attack = (caps: number, meters: number | null, time = ""): Attack => ({ caps, meters, time });
+  const attack = (caps: number, meters: number | null, time = ""): Attack => ({ caps, meters, time, pct: null });
+  /** Hybrid attacks that never took A have a capture % instead of meters. */
+  const onPoint = (map: string, w: Attack, l: Attack) => {
+    if (!capFirst(modeOf.get(cfg.maps.find((m) => m.name === map)?.mode ?? ""))) return;
+    if (w.caps === 0) { w.meters = null; w.pct = int(50, 99); }
+    if (l.caps === 0) { l.meters = null; l.pct = w.caps === 0 ? int(0, w.pct! - 1) : int(0, 99); }
+  };
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   const scoreGame = (g: Game, map: string, res: "W" | "L" | "D", points: string[]) => {
@@ -152,14 +159,15 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     } else if (sc === "push") {
       const a = Math.round((20 + r() * 80) * 10) / 10;
       const b = Math.round(Math.max(0, a - (1 + r() * 35)) * 10) / 10;
-      if (res === "D") { g.pushUs = a; g.pushThem = a; return; }
+      if (res === "D") { g.pushUs = 0; g.pushThem = 0; return; }
       const full = chance(0.2);
       if (res === "W") { g.pushUsFull = full; g.pushUs = full ? null : a; g.pushThem = b; }
       else { g.pushThemFull = full; g.pushThem = full ? null : a; g.pushUs = b; }
     } else {
       if (res === "D") {
-        const c = int(0, 2);
-        g.us = attack(c, c === 0 ? 0 : null); g.them = attack(c, c === 0 ? 0 : null);
+        // The only clear-cut draw: neither attack got anywhere.
+        g.us = attack(0, 0); g.them = attack(0, 0);
+        if (capFirst(modeOf.get(cfg.maps.find((m) => m.name === map)?.mode ?? ""))) for (const a of [g.us, g.them]) { a.meters = null; a.pct = int(0, 32); }
         return;
       }
       const winnerFinishes = chance(0.6);
@@ -179,13 +187,15 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
         w = attack(c, wm); l = attack(lc, lc === c ? Math.max(0, wm - int(1, 40)) : int(0, 90));
       }
       let otW: Attack | null = null, otL: Attack | null = null;
-      if (w.caps >= 3 && l.caps >= 3 && chance(0.6)) {
+      if (w.caps >= 3 && l.caps >= 3) {
         // Both finished: an overtime round with the banked time decides it.
         otW = attack(int(0, 2), int(5, 60));
         otL = chance(0.5) ? attack(otW.caps, Math.max(0, otW.meters! - int(1, 30))) : attack(Math.max(0, otW.caps - 1), otW.caps ? int(0, 80) : 0);
         if (otL.caps === otW.caps && otL.meters! >= otW.meters!) otL.meters = Math.max(0, otW.meters! - 1);
         if (otW.meters === 0 && otL.meters === 0 && otW.caps === otL.caps) otW.meters = 5;
       }
+      onPoint(map, w, l);
+      if (otW && otL) onPoint(map, otW, otL);
       if (res === "W") { g.us = w; g.them = l; } else { g.us = l; g.them = w; }
       if (otW && otL) g.ot = [res === "W" ? { us: otW, them: otL } : { us: otL, them: otW }];
     }
@@ -211,7 +221,7 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     const free = BANNABLE.filter((h) => valid(h) && !ourHeroes.has(h) && !theirHeroes.has(h));
     g.ourBan = pick(free) ?? "";
     g.theirBan = pick(free.filter((h) => h !== g.ourBan)) ?? "";
-    scoreGame(g, map, res, pool.find((m) => m.name === map)?.points ?? []);
+    scoreGame(g, map, res, cfg.maps.find((m) => m.name === map)?.points ?? []);
     return g;
   };
 
@@ -224,13 +234,15 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
     let mode = modes.includes("Control") ? "Control" : modes[0];
     while (!done(out)) {
       const choices = pool.filter((m) => m.mode === mode && !used.has(m.name));
-      const m = choices.length ? pick(choices) : pick(pool.filter((x) => !used.has(x.name)));
+      // Now and then a scrim tries a map outside the pool.
+      const extra = s.type === "Scrim" && chance(0.02) ? cfg.maps.filter((x) => x.mode === mode && !pool.includes(x) && !used.has(x.name)) : [];
+      const m = extra.length ? pick(extra) : choices.length ? pick(choices) : pick(pool.filter((x) => !used.has(x.name)));
       if (!m) break;
       used.add(m.name);
       const g = makeGame(s, out.length + 1, m.name, progress);
       if (noDraws && g.result === "D") { g.result = "W"; scoreGame(g, m.name, "W", m.points); }
       out.push(g);
-      const played = new Set(out.map((x) => pool.find((p) => p.name === x.map)?.mode));
+      const played = new Set(out.map((x) => cfg.maps.find((p) => p.name === x.map)?.mode));
       const open = out.length >= 5 ? modes.filter((x) => x !== m.mode) : modes.filter((x) => !played.has(x));
       const left = open.filter((x) => pool.some((p) => p.mode === x && !used.has(p.name)));
       // The loser picks. When we lost, lean toward our better modes; when they lost, toward our worse ones.
@@ -305,7 +317,7 @@ export function generateSample(cfg: Config, seed = Date.now()): SampleResult {
   ];
 
   return {
-    data: { teamName: "Sample Team", players, series, games, reviews, partners, comps },
+    data: { teamName: "Sample Team", event: "", shortName: "", shortEvent: "", players, series, games, reviews, partners, comps },
     patches,
   };
 }

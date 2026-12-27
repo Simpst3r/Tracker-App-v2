@@ -1,6 +1,7 @@
 /* File access. In the desktop app this calls Rust (xlsx read/write + backups).
    In a plain browser (dev preview) it falls back to localStorage. */
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Workbook } from "./workbook";
 import type { ViewSheet } from "./sheetViews";
 
@@ -15,6 +16,17 @@ const ls = {
   },
   set(k: string, v: unknown) { localStorage.setItem(k, JSON.stringify(v)); },
 };
+
+/** Runs before the window closes; the window stays open when `ready` returns false. */
+export function onClose(ready: () => Promise<boolean>): () => void {
+  if (!isDesktop) {
+    const h = () => void ready();
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }
+  const off = getCurrentWindow().onCloseRequested(async (e) => { if (!(await ready())) e.preventDefault(); });
+  return () => void off.then((f) => f());
+}
 
 export async function dataDir(): Promise<string> {
   return isDesktop ? invoke<string>("data_dir") : "(browser storage)";

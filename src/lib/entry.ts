@@ -1,4 +1,4 @@
-import type { Game, Series, SeriesType, Slot, TeamData } from "./types";
+import type { Attack, Config, Game, Series, SeriesType, Slot, TeamData } from "./types";
 import { SLOT_ROLES } from "./types";
 import { today } from "./stats";
 import { emptySlots, uid } from "./workbook";
@@ -20,10 +20,12 @@ export function defaultOurs(d: TeamData, prev?: Game): Slot[] {
   });
 }
 
+export const blankAttack = (): Attack => ({ caps: 0, meters: null, time: "", pct: null });
+
 export function blankGame(seriesId: string, order: number, ours: Slot[]): Game {
   return {
     id: uid(), seriesId, order, map: "", result: "", points: [],
-    us: { caps: 0, meters: null, time: "" }, them: { caps: 0, meters: null, time: "" }, ot: [],
+    us: blankAttack(), them: blankAttack(), ot: [],
     pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false,
     ourBan: "", theirBan: "", ours, theirs: emptySlots(), replay: "",
   };
@@ -34,6 +36,14 @@ export function addSeries(d: TeamData, type: SeriesType, tournament: string): Se
   d.series.push(s);
   d.games.push(blankGame(s.id, 1, defaultOurs(d)));
   return s;
+}
+
+/** Adds a scrim or match (matches start on the last tournament played) and returns its id. */
+export function startSeries(update: (fn: (d: TeamData) => void) => void, data: TeamData, cfg: Config, type: SeriesType): string {
+  const last = data.series.filter((s) => s.type === "Match").sort((a, b) => b.date.localeCompare(a.date))[0]?.tournament;
+  let id = "";
+  update((d) => { id = addSeries(d, type, last ?? cfg.tags.find((t) => t.name !== "Scrim")?.name ?? "").id; });
+  return id;
 }
 
 export function gamesOf(d: TeamData, seriesId: string): Game[] {

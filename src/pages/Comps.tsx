@@ -4,19 +4,21 @@ import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { LineupPicker } from "../components/pickers";
-import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, RecText, TopGroup, WLBar } from "../components/ui";
+import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
+import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES } from "../lib/types";
 import { ROLE_NAMES } from "../lib/defaults";
 import { uid } from "../lib/workbook";
 
-type Entry = { key: string; name: string; heroes: string[]; swaps: string[][]; rec: Rec; list: View[]; compId?: string };
+type Entry = { all?: boolean; key: string; name: string; heroes: string[]; swaps: string[][]; rec: Rec; list: View[]; compId?: string };
 
 export function CompsPage() {
   const { data, cfg, filter, update } = useTeam();
+  const listScroll = useKeepScroll<HTMLDivElement>("comps.list");
   const vs = useMemo(() => applyFilter(views(data, cfg), filter, cfg), [data, cfg, filter]);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = usePageState<string | null>("comps.sel", null);
 
   const named: Entry[] = data.comps.map((c) => {
     const list = vs.filter((v) => compMatches(c.heroes, v.g, c.swaps));
@@ -37,7 +39,10 @@ export function CompsPage() {
   }, [vs, data.comps]);
 
   const entries = [...named, ...other];
-  const cur = entries.find((e) => e.key === sel) ?? entries[0];
+  const all: Entry = { all: true, key: "all", name: "All comps", heroes: [], swaps: [], rec: record(vs), list: vs };
+  const cur = entries.find((e) => e.key === sel) ?? all;
+  const pick = (key: string) => setSel(cur.key === key ? null : key);
+  useListKeys({ ids: entries.map((e) => e.key), sel: cur.all ? null : cur.key, onSelect: setSel, onEsc: () => setSel(null) });
   const roleOrder = (heroes: string[]) => {
     const r = new Map(cfg.heroes.map((h) => [h.name, h.role]));
     const rank = { T: 0, D: 1, S: 2 } as const;
@@ -52,20 +57,28 @@ export function CompsPage() {
 
   return (
     <>
-      <PageHead title="Team comps" />
+      <PageHead title="Compositions" />
       <FilterBar />
       <div className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)] gap-4">
         <Card className="flex min-h-0 flex-col overflow-hidden">
           <CardHead title="Comps" sub="All 5 start · swaps count" right={<Button size="sm" onClick={() => newComp()}><Plus size={14} />New comp</Button>} />
-          <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3">
-            <TopGroup recs={named.map((e) => e.rec)}>{named.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}</TopGroup>
+          <div ref={listScroll} className="scroll-y flex min-h-0 flex-1 flex-col gap-2 pr-0.5 pb-3 pl-3">
+            <button
+              type="button"
+              onClick={() => setSel(null)}
+              className={cx("flex h-[46px] shrink-0 items-center gap-3 rounded-lg border px-3 text-left", cur.all ? SEL_ROW : "border-line hover:bg-muted")}
+            >
+              <span className="flex-1 font-medium">All comps</span>
+              <span className="flex flex-col items-end"><Pct rec={all.rec} /><RecText rec={all.rec} className="text-[11px]" /></span>
+            </button>
+            <TopGroup recs={named.map((e) => e.rec)}>{named.map((e) => <CompRow key={e.key} e={e} active={cur.key === e.key} onClick={() => pick(e.key)} />)}</TopGroup>
             {!named.length && <Empty className="h-16">No named comps yet</Empty>}
             {other.length > 0 && <div className="mt-2 flex h-6 items-center px-1 text-[12px] font-medium text-sub">Other lineups · 2+ maps</div>}
-            <TopGroup recs={other.map((e) => e.rec)}>{other.map((e) => <CompRow key={e.key} e={e} active={cur?.key === e.key} onClick={() => setSel(e.key)} />)}</TopGroup>
+            <TopGroup recs={other.map((e) => e.rec)}>{other.map((e) => <CompRow key={e.key} e={e} active={cur.key === e.key} onClick={() => pick(e.key)} />)}</TopGroup>
           </div>
         </Card>
         <Card className="flex min-h-0 flex-col overflow-hidden">
-          {cur ? <Detail key={cur.key} e={cur} onName={(heroes) => newComp(heroes)} /> : <Empty className="flex-1">Play some maps or add a comp</Empty>}
+          <Detail key={cur.key} e={cur} onName={(heroes) => newComp(heroes)} />
         </Card>
       </div>
     </>
@@ -74,7 +87,7 @@ export function CompsPage() {
 
 function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={cx("flex h-[74px] shrink-0 flex-col justify-center gap-1.5 rounded-lg border px-3 text-left", active ? "border-primary" : "border-line hover:bg-muted")}>
+    <button type="button" data-item={e.key} onClick={onClick} className={cx("flex h-[74px] shrink-0 flex-col justify-center gap-1.5 rounded-lg border px-3 text-left", active ? SEL_ROW : "border-line hover:bg-muted")}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className={cx("truncate font-medium", !e.name && "text-sub")}>{e.name || "Unnamed lineup"}</span>
@@ -89,18 +102,19 @@ function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: (
       <span className="flex items-center gap-2">
         <span className="flex gap-1">{e.heroes.map((h) => <Portrait key={h} hero={h} size={22} />)}</span>
         <span className="flex-1"><WLBar rec={e.rec} /></span>
-        <RecText rec={e.rec} className="text-[11px]" />
+        <span className={REC_COL}><RecText rec={e.rec} className="text-[11px]" /></span>
       </span>
     </button>
   );
 }
 
 function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void }) {
-  const { update, cfg } = useTeam();
+  const { update, remove, cfg } = useTeam();
+  const mainScroll = useKeepScroll<HTMLDivElement>(`comps.main.${e.key}`);
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   // k = -1 edits the comp hero itself; k >= 0 edits its k-th swap.
   const [pick, setPick] = useState<{ i: number; k: number } | null>(null);
-  const [map, setMap] = useState<string | null>(null);
+  const [map, setMap] = usePageState<string | null>(`comps.map.${e.key}`, null);
   const onMap = map && e.list.some((v) => v.g.map === map) ? map : null;
   const against = onMap ? e.list.filter((v) => v.g.map === onMap) : e.list;
   const editComp = (fn: (c: { name: string; heroes: string[]; swaps: string[][] }) => void) => update((d) => { const c = d.comps.find((x) => x.id === e.compId); if (c) fn(c); });
@@ -113,7 +127,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
     <>
       <div className="flex h-[88px] shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className={cx("flex items-start", e.compId ? "gap-2" : "gap-1")}>
+          {!e.all && <div className={cx("flex items-start", e.compId ? "gap-2" : "gap-1")}>
             {e.compId
               ? SLOT_ROLES.map((slotRole, i) => {
                 const core = e.heroes[i];
@@ -165,19 +179,19 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                 );
               })
               : e.heroes.map((h) => <Portrait key={h} hero={h} size={36} />)}
-          </div>
+          </div>}
           <div className="min-w-0">
             {e.compId
-              ? <Input value={e.name} onChange={(ev) => editComp((c) => (c.name = ev.target.value))} className="h-[30px] w-[220px] border-transparent px-1 text-[16px] font-semibold hover:border-line" />
-              : <h2 className="m-0 text-[16px] font-semibold text-sub">Unnamed lineup</h2>}
-            <p className="m-0 flex items-center gap-1 px-1 text-[13px] text-sub"><RecText rec={e.rec} /> · <Pct rec={e.rec} /></p>
+              ? <Input value={e.name} onChange={(ev) => editComp((c) => (c.name = ev.target.value))} className="-ml-[5px] h-[30px] w-[220px] border-transparent px-1 text-[16px] font-semibold hover:border-line" />
+              : <h2 className={cx("m-0 text-[16px] font-semibold", !e.all && "text-sub")}>{e.all ? e.name : "Unnamed lineup"}</h2>}
+            <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={e.rec} /> · <Pct rec={e.rec} /></p>
           </div>
         </div>
         {e.compId
-          ? <Button size="icon-sm" variant="ghost" title="Delete comp" onClick={() => update((d) => { d.comps = d.comps.filter((c) => c.id !== e.compId); })}><Trash2 size={15} /></Button>
-          : <Button size="sm" onClick={() => onName(e.heroes)}>Name this comp</Button>}
+          ? <Button size="icon-sm" variant="ghost" title="Delete comp" onClick={() => remove(`Deleted ${e.name || "comp"}`, (d) => { d.comps = d.comps.filter((c) => c.id !== e.compId); })}><Trash2 size={15} /></Button>
+          : !e.all && <Button size="sm" onClick={() => onName(e.heroes)}>Name this comp</Button>}
       </div>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4">
+      <div ref={mainScroll} className="scroll-y flex min-h-0 flex-1 flex-col gap-5 pr-1.5 pb-4 pl-4">
         <div className="flex flex-col gap-2">
           <span className="text-[12px] text-sub">By map · best first</span>
           <ModeBoard vs={e.list} sel={onMap} onPick={setMap} />

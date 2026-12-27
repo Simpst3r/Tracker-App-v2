@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { ModeIcon, useMapDef, useTileArt } from "../components/art";
 import { fmtDate } from "../components/pickers";
 import { ReplayCode, ScoreText, useScoring } from "../components/ScoreDetail";
-import { cx, ResultChip, TagChip } from "../components/ui";
+import { cx, resTile, ResultChip, TagChip } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { gamesOf } from "../lib/entry";
 import { scoreShort as scoreLine } from "../lib/score";
@@ -35,8 +35,6 @@ export function SeriesResult({ s }: { s: Series }) {
   return s.live ? <ResultChip res="live" text={`Live ${t}`} /> : sc.res ? <ResultChip res={sc.res} text={`${sc.res} ${t}`} /> : <ResultChip res="" text="–" />;
 }
 
-const BAR: Record<string, string> = { W: "var(--good)", L: "var(--bad)", D: "var(--faint)" };
-
 /* ---------- One block per series, a tile per map ---------- */
 
 export function SeriesBlock({ s, sel, narrow, onClick }: { s: Series; sel: boolean; narrow: boolean; onClick: () => void }) {
@@ -46,6 +44,7 @@ export function SeriesBlock({ s, sel, narrow, onClick }: { s: Series; sel: boole
   return (
     <div
       role="button"
+      data-item={s.id}
       tabIndex={0}
       onClick={onClick}
       // Rows scrolled out of view are skipped by layout and paint, so opening the panel only redraws what is visible.
@@ -74,18 +73,18 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
   const def = useMapDef(g.map);
   const scoring = useScoring(g.map);
   const score = scoreLine(g, scoring);
+  const R = { W: "text-good", L: "text-bad", D: "text-fg2", "": "text-sub" }[g.result];
   const art = useTileArt(g.map);
   return (
-    <div style={art.style} className={cx("relative flex h-[46px] min-w-0 flex-col justify-center gap-0.5 overflow-hidden rounded-md border border-line bg-card pr-1.5", narrow ? "pl-2" : "pl-2.5", art.className)} title={`${g.map} · ${g.result || "–"}${score ? ` · ${score}` : ""}`}>
-      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: BAR[g.result] ?? "var(--line)" }} />
+    <div style={art.style} className={cx("relative flex h-[46px] min-w-0 flex-col justify-center gap-0.5 overflow-hidden rounded-lg border", narrow ? "px-1.5" : "px-2", resTile(g.result), art.className)} title={`${g.map} · ${g.result || "–"}${score ? ` · ${score}` : ""}`}>
       <span className={cx("flex min-w-0 items-center", narrow ? "gap-1" : "gap-1.5")}>
         {def && <ModeIcon mode={def.mode} size={narrow ? 12 : 15} solid />}
         <span className="truncate text-[12px] font-medium">{g.map ? (narrow ? shortMap(g.map, def) : g.map) : "No map"}</span>
-        {/* With the series panel open, the colored strip carries the result so the map name keeps its room. */}
-        {!narrow && <span className={cx("ml-auto shrink-0 text-[11px] font-semibold", g.result === "W" ? "text-good" : g.result === "L" ? "text-bad" : "text-sub")}>{g.result || "–"}</span>}
+        {/* With the series panel open, the colored outline carries the result so the map name keeps its room. */}
+        {!narrow && <span className={cx("ml-auto shrink-0 text-[11px] font-semibold", R)}>{g.result || "–"}</span>}
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-[11px] text-sub"><ScoreText g={g} scoring={scoring} onArt={art.on} /></span>
+        <span className={cx("min-w-0 flex-1 truncate text-[11px] text-sub", narrow && !!g.ot?.length && "tracking-[-0.65px]")}><ScoreText g={g} scoring={scoring} onArt={art.on} tight={narrow} /></span>
         {!narrow && g.replay && <ReplayCode code={g.replay} onArt={art.on} className="!h-[18px] !px-1 !text-[10px]" />}
       </span>
     </div>

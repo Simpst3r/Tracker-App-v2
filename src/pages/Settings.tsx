@@ -1,11 +1,14 @@
 import { Archive, CalendarRange, FolderOpen, Image as ImageIcon, Map as MapIcon, Palette, Plus, Settings2, SlidersHorizontal, Tag, Users, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { initials, MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
-import { fmtDate } from "../components/pickers";
-import { Button, Card, cx, Input, Label, PageHead, Seg, Select } from "../components/ui";
+import { abbreviate, initials, MapBanner, ModeIcon, Portrait, RoleIcon } from "../components/art";
+import { teamEvent } from "../components/Sidebar";
+import { Button, Card, cx, Input, Label, PageHead, Seg, SEL_ROW, Select } from "../components/ui";
 import * as be from "../lib/backend";
 import { ROLE_NAMES, shortMap, TAG_SWATCHES } from "../lib/defaults";
 import { pickImage } from "../lib/image";
+import { useKeepScroll, usePageState } from "../lib/pageState";
+import { capFirst } from "../lib/score";
+import { today } from "../lib/stats";
 import { useStore } from "../lib/store";
 import type { Config, Role, Scoring } from "../lib/types";
 import { uid } from "../lib/workbook";
@@ -24,7 +27,8 @@ const TABS: { id: Tab; label: string; icon: typeof Tag }[] = [
 
 export function SettingsPage() {
   const { data } = useStore();
-  const [tab, setTab] = useState<Tab>(data ? "general" : "data");
+  const [tab, setTab] = usePageState<Tab>("settings.tab", data ? "general" : "data");
+  const scroll = useKeepScroll<HTMLDivElement>(`settings.${tab}`);
   return (
     <>
       <PageHead title="Settings" right={<span className="text-[12px] text-sub">Saved automatically</span>} />
@@ -43,7 +47,7 @@ export function SettingsPage() {
           ))}
         </Card>
         <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
-          <div className="scroll-y min-h-0 p-5">
+          <div ref={scroll} className="scroll-y min-h-0 py-5 pr-2.5 pl-5">
             {tab === "general" && <General />}
             {tab === "team" && <Team />}
             {tab === "maps" && <MapsModes />}
@@ -122,6 +126,14 @@ function General() {
         {data && (
           <Row label="Team name">
             <Input value={data.teamName} onChange={(e) => update((d) => (d.teamName = e.target.value))} className="w-[280px]" />
+            <Input aria-label="Team name, short" value={data.shortName ?? ""} maxLength={7} placeholder={abbreviate(data.teamName)} title="Shown on the collapsed sidebar. Empty = made from the name." onChange={(e) => update((d) => (d.shortName = e.target.value))} className="w-[84px]" />
+          </Row>
+        )}
+        {data && (
+          <Row label="League or event">
+            <Input value={data.event ?? ""} placeholder={teamEvent({ ...data, event: "" }) || "e.g. Faceit League Season 6"} title="Empty = tournament of your newest match" onChange={(e) => update((d) => (d.event = e.target.value))} className="w-[280px]" />
+            <Input aria-label="League or event, short" value={data.shortEvent ?? ""} maxLength={7} placeholder={abbreviate(teamEvent(data)) || "Short"} title="Shown on the collapsed sidebar. Empty = made from the name." onChange={(e) => update((d) => (d.shortEvent = e.target.value))} className="w-[84px]" />
+            <span className="text-[12px] text-sub">Short versions show on the collapsed sidebar</span>
           </Row>
         )}
         <Row label="Sidebar">
@@ -147,6 +159,9 @@ function General() {
           <span>W / L / D</span><span className="text-sub">Set map result</span>
           <span>Enter</span><span className="text-sub">Save map, go to next</span>
           <span>← / →</span><span className="text-sub">Switch map in the series</span>
+          <span>↑ / ↓</span><span className="text-sub">Move through a list</span>
+          <span>Esc</span><span className="text-sub">Close the panel, or leave the editor</span>
+          <span>Ctrl + Z</span><span className="text-sub">Undo a delete while its message shows</span>
           <span>Type + Enter</span><span className="text-sub">Pick the first hero or map in a picker</span>
         </div>
       </Sect>
@@ -176,7 +191,7 @@ function Team() {
 }
 
 function PlayerRow({ i }: { i: number }) {
-  const { data, update } = useStore();
+  const { data, update, remove } = useStore();
   const p = data!.players[i];
   const [name, setName] = useState(p.name);
   useEffect(() => setName(p.name), [p.name]);
@@ -197,19 +212,19 @@ function PlayerRow({ i }: { i: number }) {
         <option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
       </Select>
       <input type="checkbox" checked={p.active} onChange={(e) => update((d) => (d.players[i].active = e.target.checked))} className="h-4 w-4" />
-      <Button size="icon-sm" variant="ghost" aria-label="Remove player" title="Remove (old maps keep the name)" onClick={() => update((d) => { d.players.splice(i, 1); })}><X size={14} /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label="Remove player" title="Remove (old maps keep the name)" onClick={() => remove(`Removed ${p.name || "player"}`, (d) => { d.players.splice(i, 1); })}><X size={14} /></Button>
     </>
   );
 }
 
 /* ---------------- Maps & modes ---------------- */
 
-const SCORING_LABEL: Record<Scoring, string> = {
-  control: "Named points (Control)", flashpoint: "Named points (Flashpoint)", payload: "A/B/C + meters (Escort, Hybrid)", push: "Meters each side (Push)",
+const SCORING_LABEL: Record<Scoring | "hybrid", string> = {
+  control: "Named points (Control)", flashpoint: "Named points (Flashpoint)", payload: "A/B/C + meters (Escort)", hybrid: "Point A, then meters (Hybrid)", push: "Meters each side (Push)",
 };
 
 function MapsModes() {
-  const { cfg, setCfg, data, update } = useStore();
+  const { cfg, setCfg, removeCfg, data, update } = useStore();
   const [mode, setMode] = useState(cfg.modes[0]?.name ?? "");
   const m = cfg.modes.find((x) => x.name === mode) ?? cfg.modes[0];
   const setM = (fn: (x: Config["modes"][number]) => void) => setCfg((c) => ({ ...c, modes: c.modes.map((x) => (x.name === m.name ? (() => { const y = { ...x }; fn(y); return y; })() : x)) }));
@@ -223,7 +238,7 @@ function MapsModes() {
   const renameMode = () => {
     const old = m.name, next = modeName.trim();
     if (!next || next === old || cfg.modes.some((x) => x.name === next)) { setModeName(old); return; }
-    setCfg((c) => ({ ...c, modes: c.modes.map((x) => (x.name === old ? { ...x, name: next } : x)), maps: c.maps.map((x) => (x.mode === old ? { ...x, mode: next } : x)) }));
+    setCfg((c) => ({ ...c, modes: c.modes.map((x) => (x.name === old ? { ...x, name: next, capFirst: capFirst(x) } : x)), maps: c.maps.map((x) => (x.mode === old ? { ...x, mode: next } : x)) }));
     setMode(next);
   };
   const renameMap = (old: string, next: string) => {
@@ -244,7 +259,7 @@ function MapsModes() {
               key={x.name}
               type="button"
               onClick={() => setMode(x.name)}
-              className={cx("flex h-10 items-center gap-2.5 rounded-lg border bg-card px-2.5 text-left", x.name === m.name ? "border-primary" : "border-line hover:bg-muted")}
+              className={cx("flex h-10 items-center gap-2.5 rounded-lg border px-2.5 text-left", x.name === m.name ? SEL_ROW : "border-line bg-card hover:bg-muted")}
             >
               <ModeIcon mode={x.name} size={22} solid />
               <span className="flex-1 truncate">{x.name}</span>
@@ -272,13 +287,13 @@ function MapsModes() {
               {m.icon && <Button size="sm" variant="ghost" onClick={() => setM((x) => (x.icon = undefined))}>Reset</Button>}
             </Row>
             <Row label="Scoring">
-              <Select value={m.scoring} onChange={(e) => setM((x) => (x.scoring = e.target.value as Scoring))} className="w-[260px]">
-                {(Object.keys(SCORING_LABEL) as Scoring[]).map((s) => <option key={s} value={s}>{SCORING_LABEL[s]}</option>)}
+              <Select value={capFirst(m) ? "hybrid" : m.scoring} onChange={(e) => setM((x) => { const v = e.target.value; x.scoring = v === "hybrid" ? "payload" : (v as Scoring); x.capFirst = v === "hybrid"; })} className="w-[260px]">
+                {Object.entries(SCORING_LABEL).map(([s, label]) => <option key={s} value={s}>{label}</option>)}
               </Select>
             </Row>
             {maps.length === 0 && (
               <Row label="">
-                <Button size="sm" variant="ghost" onClick={() => { setCfg((c) => ({ ...c, modes: c.modes.filter((x) => x.name !== m.name) })); setMode(cfg.modes[0]?.name ?? ""); }}>Remove mode</Button>
+                <Button size="sm" variant="ghost" onClick={() => { removeCfg(`Removed ${m.name}`, (c) => ({ ...c, modes: c.modes.filter((x) => x.name !== m.name) })); setMode(cfg.modes[0]?.name ?? ""); }}>Remove mode</Button>
               </Row>
             )}
           </div>
@@ -309,7 +324,7 @@ function MapsModes() {
 function MapRow({ name, named, scoring, rename, setMap }: {
   name: string; named: boolean; scoring: Scoring; rename: (o: string, n: string) => boolean; setMap: (name: string, fn: (x: Config["maps"][number]) => void) => void;
 }) {
-  const { cfg, setCfg, data } = useStore();
+  const { cfg, removeCfg, data } = useStore();
   const x = cfg.maps.find((y) => y.name === name)!;
   const [val, setVal] = useState(name);
   const used = data?.games.some((g) => g.map === name);
@@ -346,7 +361,7 @@ function MapRow({ name, named, scoring, rename, setMap }: {
         aria-label="Remove map"
         title={used ? "Played by this team: take it out of the pool instead" : "Remove map"}
         disabled={used}
-        onClick={() => setCfg((c) => ({ ...c, maps: c.maps.filter((y) => y.name !== name) }))}
+        onClick={() => removeCfg(`Removed ${name}`, (c) => ({ ...c, maps: c.maps.filter((y) => y.name !== name) }))}
       >
         <X size={14} />
       </Button>
@@ -393,7 +408,7 @@ function Heroes() {
 }
 
 function HeroRow({ name }: { name: string }) {
-  const { cfg, setCfg, data, update } = useStore();
+  const { cfg, setCfg, removeCfg, data, update } = useStore();
   const h = cfg.heroes.find((x) => x.name === name)!;
   const [val, setVal] = useState(name);
   const setH = (fn: (x: typeof h) => void) => setCfg((c) => ({ ...c, heroes: c.heroes.map((x) => (x.name === name ? (() => { const y = { ...x }; fn(y); return y; })() : x)) }));
@@ -424,7 +439,7 @@ function HeroRow({ name }: { name: string }) {
       <Select value={h.role} onChange={(e) => setH((x) => (x.role = e.target.value as Role))} className="h-[30px] w-[104px] shrink-0">
         <option value="T">Tank</option><option value="D">Damage</option><option value="S">Support</option>
       </Select>
-      <Button size="icon-sm" variant="ghost" aria-label="Remove hero" onClick={() => setCfg((c) => ({ ...c, heroes: c.heroes.filter((x) => x.name !== name) }))}><X size={14} /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label="Remove hero" onClick={() => removeCfg(`Removed ${name}`, (c) => ({ ...c, heroes: c.heroes.filter((x) => x.name !== name) }))}><X size={14} /></Button>
     </div>
   );
 }
@@ -432,7 +447,7 @@ function HeroRow({ name }: { name: string }) {
 /* ---------------- Tags ---------------- */
 
 function Tags() {
-  const { cfg, setCfg, data, update } = useStore();
+  const { cfg, setCfg, removeCfg, data, update } = useStore();
   const setTag = (i: number, patch: Partial<Config["tags"][number]>) => setCfg((c) => ({ ...c, tags: c.tags.map((t, k) => (k === i ? { ...t, ...patch } : t)) }));
   return (
     <Sect
@@ -452,7 +467,7 @@ function Tags() {
               }} />}
             <Swatches value={t.color} onChange={(c) => setTag(i, { color: c })} />
             {t.name !== "Scrim" && (
-              <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="Remove" onClick={() => setCfg((c) => ({ ...c, tags: c.tags.filter((_, k) => k !== i) }))}><X size={14} /></Button>
+              <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="Remove" onClick={() => removeCfg(`Removed ${t.name}`, (c) => ({ ...c, tags: c.tags.filter((_, k) => k !== i) }))}><X size={14} /></Button>
             )}
           </div>
         ))}
@@ -470,19 +485,19 @@ function TagName({ name, onRename }: { name: string; onRename: (n: string) => vo
 /* ---------------- Patches ---------------- */
 
 function Patches() {
-  const { cfg, setCfg } = useStore();
+  const { cfg, setCfg, removeCfg } = useStore();
   const list = [...cfg.patches].map((p, i) => ({ ...p, i })).sort((a, b) => b.date.localeCompare(a.date));
   const set = (i: number, patch: Partial<Config["patches"][number]>) => setCfg((c) => ({ ...c, patches: c.patches.map((p, k) => (k === i ? { ...p, ...patch } : p)) }));
   return (
     <Sect
       title="Patches"
       sub="Shown as markers on the weekly trend. Also used by the Since last patch filter."
-      right={<Button size="sm" onClick={() => { const d = new Date(); setCfg((c) => ({ ...c, patches: [...c.patches, { date: d.toISOString().slice(0, 10), label: "Patch" }] })); }}><Plus size={14} />Add patch</Button>}
+      right={<Button size="sm" onClick={() => setCfg((c) => ({ ...c, patches: [...c.patches, { date: today(), label: "Patch" }] }))}><Plus size={14} />Add patch</Button>}
     >
       <div className="grid grid-cols-[160px_minmax(0,320px)_28px] items-center gap-x-3 gap-y-2">
         <Label>Date</Label><Label>Label</Label><span />
         {list.map((p) => (
-          <PatchRow key={p.i} date={p.date} label={p.label} onDate={(d) => set(p.i, { date: d })} onLabel={(l) => set(p.i, { label: l })} onRemove={() => setCfg((c) => ({ ...c, patches: c.patches.filter((_, k) => k !== p.i) }))} />
+          <PatchRow key={p.i} date={p.date} label={p.label} onDate={(d) => set(p.i, { date: d })} onLabel={(l) => set(p.i, { label: l })} onRemove={() => removeCfg(`Removed ${p.label || "patch"}`, (c) => ({ ...c, patches: c.patches.filter((_, k) => k !== p.i) }))} />
         ))}
       </div>
       {!list.length && <span className="text-[13px] text-faint">No patches yet</span>}
@@ -570,7 +585,7 @@ function WorthRow({ on, onToggle, name, help, a, b }: { on: boolean; onToggle: (
 /* ---------------- Data & backups ---------------- */
 
 function DataTab() {
-  const { cfg, setCfg, file, data, createProfile, removeProfile, reloadProfile, save } = useStore();
+  const { cfg, setCfg, file, data, createProfile, removeProfile, reloadProfile, flush, save } = useStore();
   const [dir, setDir] = useState("");
   const [backups, setBackups] = useState<be.BackupInfo[]>([]);
   const [msg, setMsg] = useState("");
@@ -600,7 +615,7 @@ function DataTab() {
         right={file && (
           <div className="flex gap-2">
             {be.isDesktop && <Button size="sm" onClick={() => void be.openFolder("backups")}><FolderOpen size={14} />Open</Button>}
-            <Button size="sm" onClick={async () => { const n = await be.backupNow(file, cfg.backupsKept); setMsg(n ? `Saved ${n}` : "Backups need the desktop app"); void refresh(); }}>Back up now</Button>
+            <Button size="sm" onClick={async () => { await flush(); const n = await be.backupNow(file, cfg.backupsKept); setMsg(n ? `Saved ${n}` : "Backups need the desktop app"); void refresh(); }}>Back up now</Button>
           </div>
         )}
       >
@@ -616,7 +631,7 @@ function DataTab() {
               <span className="w-[70px] text-right text-[12px] text-sub">{Math.max(1, Math.round(b.bytes / 1024))} KB</span>
               {confirm === b.file ? (
                 <>
-                  <Button size="sm" variant="danger" onClick={async () => { await be.restoreBackup(file!, b.file); await reloadProfile(); setConfirm(null); setMsg(`Restored ${b.name}. The version before it was backed up first.`); }}>Restore</Button>
+                  <Button size="sm" variant="danger" onClick={async () => { if (!(await flush())) return; await be.restoreBackup(file!, b.file); await reloadProfile(); setConfirm(null); setMsg(`Restored ${b.name}. The version before it was backed up first.`); }}>Restore</Button>
                   <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button>
                 </>
               ) : <Button size="sm" variant="ghost" onClick={() => setConfirm(b.file)}>Restore…</Button>}
@@ -625,7 +640,7 @@ function DataTab() {
           {!backups.length && <span className="text-[13px] text-faint">{be.isDesktop ? "No backups yet" : "Backups are made by the desktop app"}</span>}
         </div>
       </Sect>
-      <p className="m-0 text-[12px] text-faint">Last saved {save.at ? fmtDate(new Date(save.at).toISOString().slice(0, 10)) : "–"}</p>
+      <p className="m-0 text-[12px] text-faint">Last saved {save.at ? new Date(save.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "–"}</p>
     </div>
   );
 }

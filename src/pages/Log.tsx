@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo } from "react";
+import { FilterBar } from "../components/FilterBar";
 import { monthName } from "../components/pickers";
-import { Button, Card, Kbd, PageHead, SidePanel, useNarrow } from "../components/ui";
-import { addSeries, gamesOf } from "../lib/entry";
-import { emptyRec, fmtRec, seriesScore } from "../lib/stats";
+import { Button, Card, Empty, Kbd, PageHead, SidePanel, useNarrow } from "../components/ui";
+import { gamesOf, startSeries } from "../lib/entry";
+import { emptyRec, fmtRec, seriesPasses, seriesScore } from "../lib/stats";
+import { openSeries, useKeepScroll, useListKeys, usePageState, type LogSel } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 import type { Series } from "../lib/types";
 import { SeriesEditor } from "./SeriesEditor";
@@ -10,12 +12,30 @@ import { SeriesBlock } from "./LogLayouts";
 import { SeriesView } from "./SeriesView";
 
 export function LogPage() {
-  const { data, cfg, update } = useTeam();
-  const [sel, setSelRaw] = useState<string | null>(() => data.series.find((s) => s.live)?.id ?? null);
-  const [editing, setEditing] = useState(() => !!data.series.find((s) => s.live));
-  const setSel = (id: string | null, edit = false) => { setSelRaw(id); setEditing(edit); };
+  const { data, cfg, update, filter } = useTeam();
+  // A series still being entered opens by itself the first time.
+  const live = data.series.find((s) => s.live);
+  const [picked, setPicked] = usePageState<LogSel>("log.sel", live ? { id: live.id, edit: true } : null);
+  const sel = picked && data.series.some((s) => s.id === picked.id) ? picked.id : null;
+  const editing = !!picked?.edit;
+  const setSel = (id: string | null, edit = false) => setPicked(id ? { id, edit } : null);
+  const [reveal, setReveal] = usePageState<string | null>("log.reveal", null);
+  const scroll = useKeepScroll<HTMLDivElement>("log");
+  useEffect(() => {
+    if (!reveal) return;
+    const t = setTimeout(() => {
+      const rows = document.querySelectorAll(`[data-item="${CSS.escape(reveal)}"]`);
+      rows[rows.length - 1]?.scrollIntoView({ block: "center" });
+      setReveal(null);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [reveal, setReveal]);
 
-  const sorted = useMemo(() => [...data.series].sort((a, b) => b.date.localeCompare(a.date)), [data.series]);
+  // The open series always stays listed, even when the filters would hide it.
+  const sorted = useMemo(
+    () => data.series.filter((s) => s.id === sel || seriesPasses(s, filter, cfg)).sort((a, b) => b.date.localeCompare(a.date)),
+    [data.series, filter, cfg, sel],
+  );
   const favorites = sorted.filter((s) => s.favorite);
   const months = useMemo(() => {
     const out: { key: string; list: Series[] }[] = [];
@@ -27,33 +47,24 @@ export function LogPage() {
     return out;
   }, [sorted]);
 
-  const start = (type: "Scrim" | "Match") => {
-    let id = "";
-    const lastTour = sorted.find((s) => s.type === "Match")?.tournament ?? cfg.tags.find((t) => t.name !== "Scrim")?.name ?? "";
-    update((d) => { id = addSeries(d, type, lastTour).id; });
-    setTimeout(() => setSel(id, true), 0);
-  };
-
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (e.key.toLowerCase() === "n") { e.preventDefault(); start("Scrim"); }
-      if (e.key.toLowerCase() === "m") { e.preventDefault(); start("Match"); }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  });
+  const start = (type: "Scrim" | "Match") => openSeries(startSeries(update, data, cfg, type), true);
 
   // Tiles switch to short names by the room the list really has (also mid-animation).
   const [listRef, narrow] = useNarrow<HTMLDivElement>(1000);
   const toggle = (id: string) => setSel(sel === id ? null : id);
-  const nMaps = data.games.filter((g) => g.map).length;
+  const shown = new Set(sorted.map((s) => s.id));
+  const nMaps = data.games.filter((g) => g.map && shown.has(g.seriesId)).length;
+  useListKeys({
+    ids: sorted.map((s) => s.id), sel, arrows: !(sel && editing), onSelect: (id) => setSel(id),
+    // From the editor, Esc goes back to the read-only view first.
+    onEsc: () => (editing ? setSel(sel) : setSel(null)),
+  });
   const block = (s: Series, key: string) => <SeriesBlock key={key} s={s} sel={sel === s.id} narrow={narrow} onClick={() => toggle(s.id)} />;
 
   return (
     <>
       <PageHead
-        title="Match log"
+        title="Log"
         right={
           <>
             <Button onClick={() => start("Scrim")} title="Ctrl+N">New scrim</Button>
@@ -61,9 +72,10 @@ export function LogPage() {
           </>
         }
       />
+      <FilterBar legend={false} />
       <div className="flex min-h-0 flex-1">
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div ref={listRef} className="scroll-y min-h-0 flex-1">
+          <div ref={(el) => { listRef.current = el; scroll.current = el; }} className="scroll-y min-h-0 flex-1">
             {favorites.length > 0 && (
               <>
                 <SepDiv label="Favorites" right={`${favorites.length} series`} />
@@ -80,20 +92,21 @@ export function LogPage() {
                 </Fragment>
               );
             })}
-            {!sorted.length && (
+            {!sorted.length && data.series.length > 0 && <Empty className="h-28">No series match these filters</Empty>}
+            {!data.series.length && (
               <div className="flex h-28 items-center justify-center gap-1 text-faint">No series yet. Start one with <Kbd>Ctrl</Kbd> <Kbd>N</Kbd></div>
             )}
           </div>
           <div className="flex h-10 shrink-0 items-center justify-between border-t border-line px-4 text-[12px] text-sub">
-            <span>{data.series.length} series</span>
+            <span>{sorted.length < data.series.length ? `${sorted.length} of ${data.series.length}` : data.series.length} series</span>
             <span>{nMaps} maps</span>
           </div>
         </Card>
         <SidePanel open={!!sel} width={580}>
           <Card className="min-h-0 flex-1 overflow-hidden">
             {sel && (editing
-              ? <SeriesEditor seriesId={sel} onClose={() => setSel(null)} onDone={() => setEditing(false)} />
-              : <SeriesView seriesId={sel} onEdit={() => setEditing(true)} onClose={() => setSel(null)} />)}
+              ? <SeriesEditor seriesId={sel} onClose={() => setSel(null)} onDone={() => setSel(sel)} />
+              : <SeriesView seriesId={sel} onEdit={() => setSel(sel, true)} onClose={() => setSel(null)} />)}
           </Card>
         </SidePanel>
       </div>

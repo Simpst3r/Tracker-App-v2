@@ -1,21 +1,24 @@
-import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { MapBanner, ModeIcon, Portrait, RoleIcon, useTileArt } from "../components/art";
+import { MapBanner, Portrait, RoleIcon } from "../components/art";
+import { boardColumns, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Card, cx, Empty, Nothing, PageHead, Pct, RecText, Select, SidePanel, TopGroup, topCut, TOP_TEXT, ALWAYS_PLAYED, toneText, toneTile, useTone } from "../components/ui";
+import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup, topCut, TOP_TEXT, toneText, useTone } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
-  type Flag, type Rec, type View,
+  type Rec, type View,
 } from "../lib/stats";
+import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 
 export function MapsPage() {
   const { data, cfg, filter } = useTeam();
   const all = useMemo(() => views(data, cfg), [data, cfg]);
   const vs = useMemo(() => applyFilter(all, filter, cfg), [all, filter, cfg]);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = usePageState<string | null>("maps.sel", null);
+  const scroll = useKeepScroll<HTMLDivElement>("maps");
+  const flagsOf = (list: View[]) => worthFlags(list, cfg.worth);
 
   const byMap = useMemo(() => {
     const m = new Map<string, View[]>();
@@ -23,25 +26,18 @@ export function MapsPage() {
     return m;
   }, [vs]);
 
-  const columns = cfg.modes.map((mode) => {
-    // Only maps with games in the current filter are listed; nothing unplayed takes up space.
-    const maps = cfg.maps.filter((m) => m.mode === mode.name && byMap.has(m.name));
-    const tiles = maps.map((m) => {
-      const list = byMap.get(m.name) ?? [];
-      return { name: m.name, rec: record(list), flags: worthFlags(list, cfg.worth) };
-    }).sort(byPct);
-    return { mode, rec: record(vs.filter((v) => v.mode === mode.name)), tiles };
-  }).filter((c) => c.tiles.length);
   const overall = record(vs);
   const scrims = record(vs.filter((v) => v.s.type === "Scrim"));
   const matches = record(vs.filter((v) => v.s.type === "Match"));
+  useListKeys({ ids: boardColumns(vs, cfg.modes).flatMap((c) => c.tiles.map((t) => t.map)), sel, onSelect: setSel, onEsc: () => setSel(null) });
 
   return (
     <>
-      <PageHead title="Maps & Modes" />
+      <PageHead title="Dashboard" />
       <FilterBar showWorth />
       <div className="flex min-h-0 flex-1">
-        <div className="scroll-y -mr-3 min-h-0 flex-1 pr-3">
+        {/* The scrollbar sits in the gap, so the cards end on the same line as the filter bar. */}
+        <div ref={scroll} className="scroll-y -mr-[10px] min-h-0 flex-1">
           <div className="flex flex-col gap-4 pb-2">
             <Trend all={vs} />
             <Card>
@@ -50,61 +46,15 @@ export function MapsPage() {
                 {scrims.n > 0 && <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>}
                 {matches.n > 0 && <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>}
               </div>
-              {/* Mode headers: Control is always played (every series opens on it), so it never gets the highlight. */}
-              <TopGroup recs={columns.filter((c) => c.mode.name !== ALWAYS_PLAYED).map((c) => c.rec)}>
-              <div className="grid gap-3 p-3" style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(0, 1fr))` }}>
-                {!columns.length && <Empty>No maps in this range</Empty>}
-                {columns.map((c) => (
-                  <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
-                    {/* Two rows so the record (with its bars) never squeezes the mode name. */}
-                    <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
-                      <div className="flex items-center gap-2">
-                        <ModeIcon mode={c.mode.name} size={22} />
-                        <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
-                        <Pct rec={c.rec} className="shrink-0 text-[15px]" />
-                      </div>
-                      <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
-                    </div>
-                    <TopGroup recs={c.tiles.map((t) => t.rec)}>
-                      {c.tiles.map((t) => <Tile key={t.name} name={t.name} label={t.name} rec={t.rec} flags={t.flags} active={sel === t.name} onClick={() => setSel(sel === t.name ? null : t.name)} />)}
-                    </TopGroup>
-                  </div>
-                ))}
-              </div>
-              </TopGroup>
+              <div className="p-3"><ModeBoard vs={vs} sel={sel} onPick={setSel} flagsOf={flagsOf} /></div>
             </Card>
           </div>
         </div>
         <SidePanel open={!!sel} width={440}>
-          {sel && <MapPanel map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
+          {sel && <MapPanel key={sel} map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
         </SidePanel>
       </div>
     </>
-  );
-}
-
-function Tile({ name, label, rec, flags, active, onClick }: { name: string; label: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
-  const t = useTone()(rec);
-  const art = useTileArt(name);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={art.style}
-      title={flags.length ? `${name} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : name}
-      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[t], art.className, active && "ring-2 ring-primary")}
-    >
-      <span className="flex items-center gap-2">
-        <span className={cx("min-w-0 flex-1 truncate font-medium", t === "faint" && "text-sub")}>{label}</span>
-        <span className={cx("shrink-0 font-semibold", rec.n ? toneText[t] : "text-faint")}>{rec.n ? `${pct(rec)}%` : "–"}</span>
-      </span>
-      <span className="flex items-center gap-2 text-[11px]">
-        <span className="min-w-0 flex-1 truncate font-medium text-bad">
-          {flags.length ? `${flags[0].short}${flags.length > 1 ? ` +${flags.length - 1}` : ""}` : ""}
-        </span>
-        <RecText rec={rec} className="shrink-0" />
-      </span>
-    </button>
   );
 }
 
@@ -216,9 +166,9 @@ function Trend({ all }: { all: View[] }) {
 
 function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5">
+    <div className="flex flex-col gap-2 border-t border-line py-2.5 pr-1.5 pl-4">
       <div className="flex h-5 items-center justify-between">
-        <span className="text-[12px] font-semibold tracking-wide text-sub uppercase">{title}</span>
+        <Label>{title}</Label>
         {sub && <span className="text-[11px] text-faint">{sub}</span>}
       </div>
       {children}
@@ -266,15 +216,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <MapBanner map={map} className="h-[80px] shrink-0">
-        <div className="flex h-full items-end justify-between p-4 text-white">
-          <div className="min-w-0">
-            <div className="truncate text-[18px] font-semibold">{map}</div>
-            <div className="text-[12px] opacity-90">{def?.mode} · {fmtRec(rec)} · {pct(rec)}%</div>
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="mb-auto flex h-7 w-7 items-center justify-center rounded-md bg-black/30 hover:bg-black/50"><X size={15} /></button>
-        </div>
-      </MapBanner>
+      <PanelHead title={map} sub={<span>{def?.mode} · {fmtRec(rec)} · {pct(rec)}%</span>} onClose={onClose} banner={(x) => <MapBanner map={map} className="shrink-0">{x}</MapBanner>} />
       <div className="scroll-y min-h-0 flex-1">
         {flags.length > 0 && (
           <Section title="Worth a look">
@@ -354,7 +296,29 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
         <Section title="Heroes faced here" sub="maps · win %">
           <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played"><Strip items={enemies} /></div>
         </Section>
+        <SeriesList vs={vs} />
       </div>
     </Card>
+  );
+}
+
+/** The games behind this panel's numbers, newest first. A click opens the series in the log. */
+function SeriesList({ vs }: { vs: View[] }) {
+  const [all, setAll] = useState(false);
+  const list = [...vs].reverse();
+  return (
+    <Section title="Series" sub={`${list.length} played`}>
+      <div className="-mx-2 flex flex-col">
+        {(all ? list : list.slice(0, 6)).map((v) => (
+          <button key={v.g.id} type="button" title="Open in the log" onClick={() => openSeries(v.s.id)} className="grid h-9 grid-cols-[52px_110px_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 text-left hover:bg-muted">
+            <span className="text-fg2">{fmtDate(v.date, false)}</span>
+            <span className="flex"><TagChip name={v.s.type === "Match" ? v.s.tournament || "Match" : "Scrim"} /></span>
+            <span className="truncate font-medium">{v.s.opponent || "–"}</span>
+            <ResultChip res={v.g.result} text={v.g.result ? { W: "Win", L: "Loss", D: "Draw" }[v.g.result] : "–"} />
+          </button>
+        ))}
+      </div>
+      {list.length > 6 && <Button size="sm" variant="ghost" className="self-start" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${list.length}`}</Button>}
+    </Section>
   );
 }

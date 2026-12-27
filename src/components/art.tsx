@@ -4,6 +4,19 @@ import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 import { cx } from "./ui";
 
+/** "Esports Team A" → "ETA", "Faceit League Season 6" → "FLS6", "OWCS Open" → "OWCSO": first letters,
+ *  with numbers and words already in capitals kept whole. One word keeps its first letters. */
+export function abbreviate(name: string, max = 6): string {
+  const w = name.normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (w.length <= 1) return (w[0] ?? "").slice(0, (w[0] ?? "").length <= 5 ? 5 : 4).toUpperCase();
+  const part = (x: string) => (/^\p{N}+$/u.test(x) || (x.length <= 4 && x.length > 1 && x === x.toUpperCase()) ? x : x[0].toUpperCase());
+  const full = w.map(part).join("");
+  if (full.length <= max) return full;
+  // Too long: the end tells teams and seasons apart ("… B", "… Season 12"), so keep the start and the end.
+  const last = w.slice(-1).map(part).join("");
+  return `${full.slice(0, Math.max(1, max - last.length))}${last}`.slice(0, max + 1);
+}
+
 export function initials(name: string): string {
   const w = name.split(/[\s.:]+/).filter(Boolean);
   if (!w.length) return "?";
@@ -109,7 +122,7 @@ export function HeroCell({ hero, size = 24 }: { hero: string; size?: number }) {
 export function MapTag({ map, className }: { map: string; className?: string }) {
   const def = useMapDef(map);
   return (
-    <span className={cx("inline-flex min-w-0 items-center gap-2 font-medium", className)}>
+    <span className={cx("flex min-w-0 items-center gap-2 font-medium", className)}>
       <ModeIcon mode={def?.mode ?? ""} size={18} solid />
       <span className="truncate">{map}</span>
     </span>

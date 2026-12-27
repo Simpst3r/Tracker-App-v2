@@ -5,8 +5,10 @@ import { defaultFilter, type Filter } from "./stats";
 import type { Config, TeamData } from "./types";
 import { fromWorkbook, toWorkbook } from "./workbook";
 import { sheetViews } from "./sheetViews";
+import { clearPageState, commitTyping } from "./pageState";
+import { undoConfig, undoData } from "./undo";
 
-export type SaveState = { kind: "idle" | "saving" | "saved" | "error"; message?: string; at?: number; backupAt?: number };
+export type SaveState = { kind: "idle" | "pending" | "saving" | "saved" | "error"; message?: string; at?: number; backupAt?: number };
 
 interface Store {
   ready: boolean;
@@ -16,6 +18,13 @@ interface Store {
   file: string | null;
   data: TeamData | null;
   update: (fn: (d: TeamData) => void) => void;
+  /** Deletes right away and offers Undo for a few seconds. */
+  remove: (label: string, fn: (d: TeamData) => void) => void;
+  removeCfg: (label: string, fn: (c: Config) => Config) => void;
+  undo: { label: string; run: () => void; key: number } | null;
+  dismissUndo: () => void;
+  /** Writes anything not saved yet. False when the file could not be written. */
+  flush: () => Promise<boolean>;
   save: SaveState;
   filter: Filter;
   setFilter: (f: Filter) => void;
@@ -39,7 +48,7 @@ export const useTeam = () => {
 };
 
 export const emptyTeam = (name: string): TeamData => ({
-  teamName: name, players: [], series: [], games: [], reviews: [], partners: [], comps: [],
+  teamName: name, event: "", shortName: "", shortEvent: "", players: [], series: [], games: [], reviews: [], partners: [], comps: [],
 });
 
 /** Fill in keys added in later versions, keep the user's values. */
@@ -67,54 +76,101 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<TeamData | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [filter, setFilter] = useState<Filter>(defaultFilter);
-  const dirty = useRef(false);
+  const [undo, setUndo] = useState<Store["undo"]>(null);
+  // Every edit bumps `edits`; a save records the number it wrote. They only match when the file has everything.
+  const edits = useRef(0);
+  const written = useRef(0);
+  const running = useRef<Promise<boolean> | null>(null);
+  const dataRef = useRef<TeamData | null>(null);
+  const fileRef = useRef<string | null>(null);
+  const saveKind = useRef(save.kind);
+  saveKind.current = save.kind;
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
 
   const modeOf = useCallback((map: string) => cfgRef.current.maps.find((m) => m.name === map)?.mode ?? "", []);
 
-  const writeNow = useCallback(async (f: string, d: TeamData) => {
+  /** One write at a time. Edits made while it runs stay marked as unsaved. */
+  const writeNow = useCallback((): Promise<boolean> => {
+    if (running.current) return running.current;
+    const f = fileRef.current, d = dataRef.current;
+    if (!f || !d || edits.current === written.current) return Promise.resolve(true);
+    const upTo = edits.current;
     setSave((s) => ({ ...s, kind: "saving" }));
-    try {
-      const backup = await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept, sheetViews(d, cfgRef.current));
-      dirty.current = false;
-      setSave((s) => ({ kind: "saved", at: Date.now(), backupAt: backup ? Date.now() : s.backupAt }));
-    } catch (e) {
-      setSave({ kind: "error", message: String(e) });
-    }
+    const job = (async () => {
+      try {
+        const backup = await be.saveProfile(f, toWorkbook(d, modeOf), cfgRef.current.backupsKept, sheetViews(d, cfgRef.current));
+        written.current = upTo;
+        setSave((s) => ({ kind: edits.current === upTo ? "saved" : "pending", at: Date.now(), backupAt: backup ? Date.now() : s.backupAt }));
+        return true;
+      } catch (e) {
+        setSave({ kind: "error", message: String(e) });
+        return false;
+      } finally {
+        running.current = null;
+      }
+    })();
+    running.current = job;
+    return job;
   }, [modeOf]);
+
+  const flush = useCallback(async () => {
+    while (fileRef.current && (running.current || edits.current !== written.current)) if (!(await writeNow())) return false;
+    return true;
+  }, [writeNow]);
 
   // Debounced autosave; retries while the file is locked (e.g. open in Excel).
   useEffect(() => {
-    if (!file || !data || !dirty.current) return;
-    const t = setTimeout(() => void writeNow(file, data), save.kind === "error" ? 4000 : 500);
+    if (!file || !data || edits.current === written.current) return;
+    const t = setTimeout(() => void writeNow(), save.kind === "error" ? 4000 : 500);
     return () => clearTimeout(t);
-  }, [data, file, writeNow, save.kind]);
+  }, [data, file, writeNow, save.kind, save.at]);
 
   const setCfg = useCallback((fn: (c: Config) => Config) => {
-    setCfgState((c) => {
-      const next = fn(c);
-      void be.saveConfigRaw(JSON.stringify(next));
-      return next;
-    });
+    const next = fn(cfgRef.current);
+    cfgRef.current = next;
+    setCfgState(next);
+    void be.saveConfigRaw(JSON.stringify(next));
   }, []);
 
   const update = useCallback((fn: (d: TeamData) => void) => {
-    setData((d) => {
-      if (!d) return d;
-      const next = structuredClone(d);
-      fn(next);
-      dirty.current = true;
-      return next;
-    });
+    if (!dataRef.current) return;
+    const next = structuredClone(dataRef.current);
+    fn(next);
+    dataRef.current = next;
+    edits.current++;
+    setData(next);
   }, []);
+
+  const offerUndo = useCallback((label: string, run: () => void) => {
+    setUndo((u) => ({ label, key: (u?.key ?? 0) + 1, run: () => { run(); setUndo(null); } }));
+  }, []);
+  const dismissUndo = useCallback(() => setUndo(null), []);
+  const remove = useCallback((label: string, fn: (d: TeamData) => void) => {
+    const before = dataRef.current;
+    if (!before) return;
+    update(fn);
+    const back = undoData(before, dataRef.current!);
+    offerUndo(label, () => update(back));
+  }, [update, offerUndo]);
+  const removeCfg = useCallback((label: string, fn: (c: Config) => Config) => {
+    const before = cfgRef.current;
+    setCfg(fn);
+    const back = undoConfig(before, cfgRef.current);
+    offerUndo(label, () => setCfg(back));
+  }, [setCfg, offerUndo]);
 
   const refreshProfiles = useCallback(async () => setProfiles(await be.listProfiles()), []);
 
-  const openProfile = useCallback(async (f: string) => {
+  const load = useCallback(async (f: string) => {
     const wb = await be.loadProfile(f);
     const d = fromWorkbook(wb);
     if (!d.teamName) d.teamName = f.replace(/\.xlsx$/i, "");
+    fileRef.current = f;
+    dataRef.current = d;
+    written.current = edits.current;
+    setUndo(null);
+    clearPageState();
     setFile(f);
     setData(d);
     setSave({ kind: "idle" });
@@ -122,7 +178,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCfg((c) => ({ ...c, lastProfile: f }));
   }, [setCfg]);
 
-  const reloadProfile = useCallback(async () => { if (file) await openProfile(file); }, [file, openProfile]);
+  /** Saves the open team first, so its last edits are never left behind. */
+  const openProfile = useCallback(async (f: string) => { if (await flush()) await load(f); }, [flush, load]);
+  /** Reads the file again as it is on disk (after a restore). */
+  const reloadProfile = useCallback(async () => { if (file) await load(file); }, [file, load]);
 
   const createProfile = useCallback(async (name: string, sample: boolean) => {
     let f = be.fileNameFor(name);
@@ -141,14 +200,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [modeOf, openProfile, refreshProfiles, setCfg]);
 
   const removeProfile = useCallback(async (f: string) => {
+    if (f === fileRef.current && !(await flush())) return;
     await be.deleteProfile(f);
     const list = await be.listProfiles();
     setProfiles(list);
     if (f === file) {
       if (list[0]) await openProfile(list[0].file);
-      else { setFile(null); setData(null); }
+      else { fileRef.current = null; dataRef.current = null; setUndo(null); setFile(null); setData(null); }
     }
-  }, [file, openProfile]);
+  }, [file, openProfile, flush]);
 
   useEffect(() => {
     (async () => {
@@ -168,17 +228,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Save pending changes before the window closes.
-  useEffect(() => {
-    const h = () => { if (dirty.current && file && data) void writeNow(file, data); };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [file, data, writeNow]);
+  // Closing waits for the last save. If the file can't be written, the first try stays open and says why.
+  useEffect(() => be.onClose(async () => {
+    commitTyping();
+    const stuck = saveKind.current === "error";
+    if ((await flush()) || stuck) return true;
+    setSave((s) => ({ ...s, message: `${s.message} Close again to quit without saving.` }));
+    return false;
+  }), [flush]);
 
   const value = useMemo<Store>(() => ({
-    ready, cfg, setCfg, profiles, file, data, update, save, filter, setFilter,
+    ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, save, filter, setFilter,
     openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles,
-  }), [ready, cfg, setCfg, profiles, file, data, update, save, filter, openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles]);
+  }), [ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, save, filter, openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,21 +1,32 @@
-import { Ban, Check, ChevronsLeft, ClipboardList, List, Map as MapIcon, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Ban, Check, ChevronsLeft, ClipboardList, LayoutDashboard, List, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import { useStore } from "../lib/store";
-import { initials } from "./art";
+import type { TeamData } from "../lib/types";
+import { abbreviate } from "./art";
 import { Button, cx, Input, Popover } from "./ui";
 
 export type Page = "log" | "maps" | "players" | "comps" | "bans" | "partners" | "review" | "settings";
 
 export const NAV: { id: Page; label: string; icon: typeof List }[] = [
-  { id: "log", label: "Match log", icon: ClipboardList },
-  { id: "maps", label: "Maps & Modes", icon: MapIcon },
-  { id: "players", label: "Player heroes", icon: User },
-  { id: "comps", label: "Team comps", icon: Users },
+  { id: "maps", label: "Dashboard", icon: LayoutDashboard },
+  { id: "log", label: "Log", icon: ClipboardList },
+  { id: "players", label: "Heroes", icon: User },
+  { id: "comps", label: "Compositions", icon: Users },
   { id: "bans", label: "Bans", icon: Ban },
-  { id: "review", label: "Review queue", icon: PlayCircle },
-  { id: "partners", label: "Scrim partners", icon: Phone },
+  { id: "review", label: "Review", icon: PlayCircle },
+  { id: "partners", label: "Partners", icon: Phone },
   { id: "settings", label: "Settings", icon: SlidersHorizontal },
 ];
+
+/** The league or event under the team name: set in Settings, else the tournament of the newest match. */
+export function teamEvent(d: TeamData | null): string {
+  if (!d) return "";
+  if (d.event?.trim()) return d.event.trim();
+  return [...d.series].filter((s) => s.type === "Match" && s.tournament).sort((a, b) => b.date.localeCompare(a.date))[0]?.tournament ?? "";
+}
+
+/** Fits a short code on one line of the 40px badge. */
+const codeSize = (s: string) => (s.length <= 4 ? 13 : s.length === 5 ? 11.5 : s.length === 6 ? 10 : 8.5);
 
 function ago(t?: number) {
   if (!t) return "";
@@ -36,29 +47,31 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
 
   const openReviews = data ? data.reviews.filter((r) => !r.done).length : 0;
   const team = data?.teamName || "No team";
-  const saveText = save.kind === "error" ? "Not saved" : save.kind === "saving" ? "Saving…" : save.at ? `Saved ${ago(save.at)}` : "Saved";
+  const event = teamEvent(data);
+  const teamCode = data?.shortName?.trim() || abbreviate(team);
+  const eventCode = data?.shortEvent?.trim() || abbreviate(event);
+  const saveText = save.kind === "error" ? "Not saved" : save.kind === "saving" || save.kind === "pending" ? "Saving…" : save.at ? `Saved ${ago(save.at)}` : "Saved";
 
   // Icons never move: every row keeps the same left padding open or collapsed (icon centered in the 64px rail),
   // and labels stay rendered, fading out and getting clipped as the width shrinks. Nothing re-centers mid-animation.
   const fade = cx("shrink-0 whitespace-nowrap text-clip transition-opacity duration-150", open ? "opacity-100" : "pointer-events-none opacity-0");
   return (
     <aside className={cx("flex h-full shrink-0 flex-col border-r border-line bg-card px-3 py-4 transition-[width] duration-150 ease-out", open ? "w-[220px]" : "w-[64px]")}>
-      <div className="flex h-8 items-center gap-2.5 overflow-hidden pl-1">
-        <img src="/app-icon.png" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
-        <span className={cx(fade, "text-[14px] font-semibold")}>Team Tracker</span>
-      </div>
-
-      <div className="relative mt-4">
+      <div className="relative">
         <button
           type="button"
           onClick={() => setMenu(!menu)}
-          title={`${team}${file ? ` · ${file}` : ""}`}
-          className="flex h-11 w-full items-center gap-2.5 overflow-hidden rounded-lg px-1 hover:bg-muted"
+          title={[team, event, file].filter(Boolean).join(" · ")}
+          className="flex h-[46px] w-full items-center gap-2.5 overflow-hidden rounded-lg hover:bg-muted"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-fg2">{initials(team)}</span>
-          <span className={cx(fade, "flex w-[140px] flex-col items-start")}>
+          {/* Collapsed, the codes are the whole label; expanded, the full names take over next to them. */}
+          <span className="flex h-[46px] w-[39px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg border border-line bg-muted leading-none">
+            <span className="text-clip font-bold" style={{ fontSize: codeSize(teamCode) }}>{teamCode}</span>
+            {eventCode && <span className="text-clip font-semibold text-sub" style={{ fontSize: Math.min(10.5, codeSize(eventCode)) }}>{eventCode}</span>}
+          </span>
+          <span className={cx(fade, "flex w-[146px] flex-col items-start")}>
             <span className="w-full truncate text-left text-[13px] font-medium">{team}</span>
-            <span className="w-full truncate text-left text-[11px] text-sub">{file ?? ""}</span>
+            <span className="w-full truncate text-left text-[11px] text-sub">{event}</span>
           </span>
         </button>
         <Popover open={menu} onClose={() => { setMenu(false); setNewName(null); }} className="top-12 left-0 w-[260px]">
@@ -71,7 +84,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
                 onClick={() => { void openProfile(p.file); setMenu(false); }}
                 className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-muted"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{initials(p.name)}</span>
+                <span className="flex h-6 w-[44px] shrink-0 items-center justify-center rounded-md bg-muted text-[10px] font-semibold">{abbreviate(p.name)}</span>
                 <span className="flex-1 truncate">{p.name}</span>
                 {p.file === file && <Check size={14} className="text-sub" />}
               </button>
@@ -96,17 +109,19 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
         </Popover>
       </div>
 
-      <nav className="mt-3 flex flex-col gap-1">
+      <nav className="mt-4 flex flex-col gap-1">
         {NAV.map(({ id, label, icon: Icon }) => (
+          <Fragment key={id}>
           <button
-            key={id}
             type="button"
             title={`${open ? "" : id === "review" && openReviews ? `${label} · ${openReviews} open` : label}${open ? "" : " · "}Ctrl+${NAV.findIndex((n) => n.id === id) + 1}`}
             onClick={() => setPage(id)}
             disabled={!data && id !== "settings"}
             className={cx(
-              "relative flex h-9 items-center gap-2.5 rounded-md px-[11px] text-[13px]",
-              page === id ? "bg-muted font-semibold text-fg" : "text-sub hover:bg-muted hover:text-fg",
+              "relative flex items-center gap-2.5 rounded-md px-[11px] text-[13px]",
+              // The Dashboard is the main page: always tinted, solid when open, set apart by a line.
+              id === "maps" ? cx("h-10 font-semibold", page === id ? "bg-[color:var(--dash)] text-white" : "bg-[color:var(--dash)]/12 text-[color:var(--match)] hover:bg-[color:var(--dash)]/20")
+                : cx("h-9", page === id ? "bg-muted font-semibold text-fg" : "text-sub hover:bg-muted hover:text-fg"),
             )}
           >
             <Icon size={18} strokeWidth={2} className="shrink-0" />
@@ -117,6 +132,8 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
                 : <span className="absolute -top-0.5 left-[22px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-card">{openReviews > 99 ? "99+" : openReviews}</span>
             )}
           </button>
+          {id === "maps" && <div className="my-1.5 h-px bg-line" />}
+          </Fragment>
         ))}
       </nav>
 
@@ -125,7 +142,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           title={save.kind === "error" ? save.message : save.backupAt ? `Backup ${ago(save.backupAt)}` : "Backups are made once a day"}
           className={cx("flex h-7 items-center gap-2 overflow-hidden pl-4 text-[11px]", save.kind === "error" ? "text-bad" : "text-sub")}
         >
-          <span className={cx("h-2 w-2 shrink-0 rounded-full", save.kind === "error" ? "bg-bad" : save.kind === "saving" ? "bg-mid" : "bg-good")} />
+          <span className={cx("h-2 w-2 shrink-0 rounded-full", save.kind === "error" ? "bg-bad" : save.kind === "saving" || save.kind === "pending" ? "bg-mid" : "bg-good")} />
           <span className={fade}>{saveText}</span>
         </div>
         <button

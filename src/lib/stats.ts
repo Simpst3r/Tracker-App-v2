@@ -1,3 +1,4 @@
+import { payloadScored } from "./score";
 import { SLOT_ROLES, type Config, type Game, type Result, type Role, type Series, type Slot, type TeamData, type WorthRules } from "./types";
 
 export interface Rec { w: number; l: number; d: number; n: number }
@@ -171,6 +172,8 @@ export function objectives(vs: View[], scoring: string, points: string[]): Objec
     });
   }
   if (scoring === "payload") {
+    // Maps logged with only a result say nothing about the points, so they stay out.
+    vs = vs.filter((v) => payloadScored(v.g));
     const n = vs.length;
     if (!n) return [];
     // Win rate per checkpoint = how often we captured it (attack) or kept them off it (defense).

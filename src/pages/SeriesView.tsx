@@ -1,37 +1,37 @@
-import { Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { MapBanner, ModeIcon, useMapDef } from "../components/art";
 import { ReviewFlag } from "../components/ReviewFlag";
 import { fmtDate } from "../components/pickers";
 import { LineupDetail, ReplayCode, ScoreDetail, ScoreText, useScoring } from "../components/ScoreDetail";
-import { Button, ResultChip, TagChip } from "../components/ui";
+import { Button, CopyButton, cx, PanelHead, resTile, ResultChip, TagChip } from "../components/ui";
 import { gamesOf } from "../lib/entry";
 import { scoreShort as scoreLine } from "../lib/score";
 import { useTeam } from "../lib/store";
+import { seriesSummary } from "../lib/summary";
 import type { Game } from "../lib/types";
 import { SeriesResult } from "./LogLayouts";
 
 /** Read-only look at a whole series. Edit switches to the editor. */
 export function SeriesView({ seriesId, onEdit, onClose }: { seriesId: string; onEdit: () => void; onClose: () => void }) {
-  const { data } = useTeam();
+  const { data, cfg } = useTeam();
   const s = data.series.find((x) => x.id === seriesId);
   if (!s) return null;
   const games = gamesOf(data, s.id);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="m-0 truncate text-[15px] font-semibold">{s.type} vs {s.opponent || "…"}</h2>
-          <span className="flex items-center gap-2 text-[12px] text-sub">
-            {fmtDate(s.date)} · <TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} />
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <SeriesResult s={s} />
-          <Button size="sm" onClick={onEdit} title="Edit this series"><Pencil size={13} />Edit</Button>
-          <Button size="icon-sm" variant="ghost" title="Close" onClick={onClose}><X size={16} /></Button>
-        </div>
-      </div>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 p-4">
+      <PanelHead
+        title={`${s.type} vs ${s.opponent || "…"}`}
+        sub={<><span>{fmtDate(s.date)}</span><TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} /></>}
+        onClose={onClose}
+        right={
+          <>
+            <SeriesResult s={s} />
+            <CopyButton text={seriesSummary(data, cfg, s)} label="Copy summary" title="Copy as text, ready to paste into Discord" />
+            <Button size="sm" onClick={onEdit} title="Edit this series"><Pencil size={13} />Edit</Button>
+          </>
+        }
+      />
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 py-4 pr-1.5 pl-4">
         {games.map((g, i) => <MapCard key={g.id} g={g} i={i} />)}
         {!games.length && <span className="text-faint">No maps yet</span>}
       </div>
@@ -44,7 +44,7 @@ function MapCard({ g, i }: { g: Game; i: number }) {
   const scoring = useScoring(g.map);
   const score = scoreLine(g, scoring);
   return (
-    <div className="shrink-0 overflow-hidden rounded-[10px] border border-line">
+    <div className={cx("shrink-0 overflow-hidden rounded-[10px] border", resTile(g.result), "!bg-card")}>
       <MapBanner map={g.map} className="h-[44px]">
         <div className="flex h-full items-center gap-2 px-3 text-white">
           <span className="w-4 text-[12px] opacity-70">{i + 1}</span>

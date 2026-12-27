@@ -37,7 +37,7 @@ const splitList = (s: string) => s.split(/[\n;,]+/).map((x) => x.trim()).filter(
 export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbook {
   const seriesById = new Map(d.series.map((s) => [s.id, s]));
   const wb: Workbook = {};
-  wb.Team = table(["Key", "Value"], [["Team name", d.teamName], ["Format", "Team Tracker v1"]]);
+  wb.Team = table(["Key", "Value"], [["Team name", d.teamName], ["Event", d.event ?? ""], ["Short name", d.shortName ?? ""], ["Short event", d.shortEvent ?? ""], ["Format", "Team Tracker v1"]]);
   wb.Players = table(["ID", "Name", "Role", "Active"], d.players.map((p) => [p.id, p.name, p.role, yes(p.active)]));
   wb.Series = table(
     ["ID", "Date", "Type", "Tournament", "Opponent", "Favorite", "Live", "Note"],
@@ -45,13 +45,13 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
   );
   wb.Maps = table(
     ["ID", "Series ID", "Order", "Date", "Opponent", "Map", "Mode", "Result", "Points",
-      "Us caps", "Us meters", "Us time", "Them caps", "Them meters", "Them time", "Overtime",
+      "Us caps", "Us meters", "Us A %", "Us time", "Them caps", "Them meters", "Them A %", "Them time", "Overtime",
       "Push us", "Push us full", "Push them", "Push them full", "Us ban", "Them ban", "Replay"],
     d.games.map((g) => {
       const s = seriesById.get(g.seriesId);
       return [g.id, g.seriesId, g.order, s?.date ?? "", s?.opponent ?? "", g.map, modeOf(g.map), g.result,
         g.points.filter((p) => p.point || p.result).map((p) => `${p.point}:${p.result}`).join(" | "),
-        g.us.caps, g.us.meters, g.us.time, g.them.caps, g.them.meters, g.them.time, otText(g.ot),
+        g.us.caps, g.us.meters, g.us.pct ?? null, g.us.time, g.them.caps, g.them.meters, g.them.pct ?? null, g.them.time, otText(g.ot),
         g.pushUs, yes(g.pushUsFull), g.pushThem, yes(g.pushThemFull), g.ourBan, g.theirBan, g.replay];
     }),
   );
@@ -89,20 +89,20 @@ export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbo
 }
 
 const role = (c: Cell): Role => (["T", "D", "S"].includes(str(c)) ? (str(c) as Role) : "D");
-/** Overtime rounds in one cell: "Us 3/-/0:40, Them 2/35/- | ..." (caps/meters/time left). */
-const atk = (a: Attack) => `${a.caps}/${a.meters ?? "-"}/${a.time || "-"}`;
+/** Overtime rounds in one cell: "Us 3/-/0:40, Them 2/35/- | ..." (caps/meters/time left, then % of A when it was not taken). */
+const atk = (a: Attack) => `${a.caps}/${a.meters ?? "-"}/${a.time || "-"}${a.pct === null || a.pct === undefined ? "" : `/${a.pct}`}`;
 const otText = (ot: Game["ot"]) => ot.map((r) => `Us ${atk(r.us)}, Them ${atk(r.them)}`).join(" | ");
 function otParse(s: string): Game["ot"] {
   const one = (t: string): Attack => {
-    const [c, m, tm] = t.split("/");
-    return { caps: Math.max(0, Math.min(3, Number(c) || 0)), meters: m && m !== "-" && Number.isFinite(Number(m)) ? Number(m) : null, time: tm && tm !== "-" ? tm : "" };
+    const [c, m, tm, pc] = t.split("/");
+    return { caps: Math.max(0, Math.min(3, Number(c) || 0)), meters: m && m !== "-" && Number.isFinite(Number(m)) ? Number(m) : null, time: tm && tm !== "-" ? tm : "", pct: pc && Number.isFinite(Number(pc)) ? Number(pc) : null };
   };
   return s.split("|").map((x) => x.match(/Us\s+([^,]+),\s*Them\s+(\S+)/)).filter((m): m is RegExpMatchArray => !!m)
     .map((m) => ({ us: one(m[1].trim()), them: one(m[2].trim()) }));
 }
 
-const attack = (caps: Cell, meters: Cell, time: Cell): Attack => ({
-  caps: Math.max(0, Math.min(3, num(caps) ?? 0)), meters: num(meters), time: str(time),
+const attack = (caps: Cell, meters: Cell, time: Cell, pct: Cell): Attack => ({
+  caps: Math.max(0, Math.min(3, num(caps) ?? 0)), meters: num(meters), time: str(time), pct: num(pct),
 });
 export const emptySlots = (): Slot[] => SLOT_ROLES.map(() => ({ player: "", heroes: [] }));
 
@@ -128,8 +128,8 @@ export function fromWorkbook(wb: Workbook): TeamData {
       id: str(r.ID), seriesId: str(r["Series ID"]), order: num(r.Order) ?? 0, map: str(r.Map),
       result: res === "W" || res === "L" || res === "D" ? res : "",
       points,
-      us: attack(r["Us caps"], r["Us meters"], r["Us time"]),
-      them: attack(r["Them caps"], r["Them meters"], r["Them time"]),
+      us: attack(r["Us caps"], r["Us meters"], r["Us time"], r["Us A %"] ?? null),
+      them: attack(r["Them caps"], r["Them meters"], r["Them time"], r["Them A %"] ?? null),
       ot: otParse(str(r.Overtime)),
       pushUs: num(r["Push us"]), pushThem: num(r["Push them"]),
       pushUsFull: isYes(r["Push us full"]), pushThemFull: isYes(r["Push them full"]),
@@ -183,7 +183,7 @@ export function fromWorkbook(wb: Workbook): TeamData {
     const slots = [1, 2, 3, 4, 5].map((i) => ({ hero: str(r[`Hero ${i}`]), swaps: splitList(str(r[`Swaps ${i}`])) })).filter((x) => x.hero);
     return { id: str(r.ID), name: str(r.Name), heroes: slots.map((x) => x.hero), swaps: slots.map((x) => x.swaps) };
   });
-  return { teamName: team["Team name"] ?? "", players, series, games, reviews, partners, comps };
+  return { teamName: team["Team name"] ?? "", event: team.Event ?? "", shortName: team["Short name"] ?? "", shortEvent: team["Short event"] ?? "", players, series, games, reviews, partners, comps };
 }
 
 /* Excel may hand back a date as a serial number or a full timestamp. */

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { NAV, Sidebar, type Page } from "./components/Sidebar";
 import { ArtStyles } from "./components/art";
-import { Button, Input } from "./components/ui";
+import { Button, Input, UndoBar } from "./components/ui";
+import { startSeries } from "./lib/entry";
+import { goTo, openSeries, usePageState } from "./lib/pageState";
 import { useStore } from "./lib/store";
 import { LogPage } from "./pages/Log";
 import { MapsPage } from "./pages/Maps";
@@ -28,8 +30,8 @@ function useTheme() {
 }
 
 export function App() {
-  const { ready, data, save } = useStore();
-  const [page, setPage] = useState<Page>("log");
+  const { ready, cfg, data, save, update } = useStore();
+  const [page] = usePageState<Page>("page", "maps");
   useTheme();
   // Ctrl+1–8 jumps to the pages in sidebar order.
   useEffect(() => {
@@ -40,16 +42,27 @@ export function App() {
       const id = NAV[n - 1].id;
       if (!data && id !== "settings") return;
       e.preventDefault();
-      setPage(id);
+      goTo(id);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [data]);
+  // Ctrl+N / Ctrl+M start a scrim or match from any page.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (!data || !e.ctrlKey || e.altKey || e.shiftKey || (k !== "n" && k !== "m")) return;
+      e.preventDefault();
+      openSeries(startSeries(update, data, cfg, k === "n" ? "Scrim" : "Match"), true);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [data, cfg, update]);
   if (!ready) return null;
   return (
     <div className="flex h-full">
       <ArtStyles />
-      <Sidebar page={page} setPage={setPage} />
+      <Sidebar page={page} setPage={goTo} />
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-hidden px-8 py-6">
         {save.kind === "error" && (
           <div className="flex h-9 shrink-0 items-center rounded-md border border-bad-line bg-bad-bg px-3 text-[13px] text-bad">
@@ -58,6 +71,7 @@ export function App() {
         )}
         {!data && page !== "settings" ? <Welcome /> : <PageView page={page} />}
       </main>
+      <UndoBar />
     </div>
   );
 }

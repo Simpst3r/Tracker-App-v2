@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useMemo, useState, type ReactNode, type RefObject } from "react";
+import { useMemo, useState, type FocusEventHandler, type ReactNode, type RefObject } from "react";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 import { ROLE_NAMES } from "../lib/defaults";
@@ -286,8 +286,8 @@ export function DatePicker({ value, onChange, icon }: { value: string; onChange:
 }
 
 /** Text box with suggestions (opponent names). The chevron toggles the list; typing filters it; Enter takes the first match. */
-export function ComboInput({ value, onChange, options, placeholder, autoFocus }: {
-  value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; autoFocus?: boolean;
+export function ComboInput({ value, onChange, options, placeholder, autoFocus, onFocus, onBlur }: {
+  onFocus?: FocusEventHandler; onBlur?: FocusEventHandler; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; autoFocus?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const n = norm(value);
@@ -298,6 +298,8 @@ export function ComboInput({ value, onChange, options, placeholder, autoFocus }:
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
+        onFocus={onFocus}
+        onBlur={onBlur}
         onChange={(e) => { onChange(e.target.value); setOpen(true); }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && open && list[0]) { e.preventDefault(); onChange(list[0]); setOpen(false); }

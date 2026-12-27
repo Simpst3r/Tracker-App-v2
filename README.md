@@ -17,7 +17,7 @@ No build tools needed. GitHub builds the installer:
 
 ## Sheets in a team file
 
-`Team`, `Players`, `Series`, `Maps` (one row per map played, with score columns), `Heroes` (one row per player slot per map, up to 3 heroes), `Reviews`, `Notes`, `Partners`, `Partner players`, `Comps`.
+`Team` (name, league and their short versions), `Players`, `Series`, `Maps` (one row per map played, with score columns), `Heroes` (one row per player slot per map, up to 3 heroes), `Reviews`, `Notes`, `Partners`, `Partner players`, `Comps`.
 
 ## Develop
 
