@@ -242,9 +242,9 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
-/** Purple fading evenly to white across the whole text, so every record (short "4×" or long "12–4 (16)") shows the same sweep.
- *  inline-block keeps the gradient box exactly as wide as the text. */
-export const TOP_TEXT = "inline-block bg-[linear-gradient(90deg,var(--top-a),var(--top-a)_10%,var(--top-b))] bg-clip-text text-transparent font-semibold";
+/** Purple fading to white across the text. It is fully white by 80%, because records end in a thin ")" that hides the last bit.
+ *  w-fit keeps the gradient box exactly as wide as the text, even inside a flex column. */
+export const TOP_TEXT = "inline-block w-fit bg-[linear-gradient(90deg,var(--top-a),var(--top-a)_5%,var(--top-b)_80%)] bg-clip-text text-transparent font-semibold";
 
 /** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
 export function RecText({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
