@@ -233,7 +233,7 @@ export function Pct({ rec, className, noTop }: { rec: Rec; className?: string; n
   const isTop = useIsTop()(rec.n) && !noTop;
   // Vital numbers never shrink or get an ellipsis; names next to them give way instead.
   if (!rec.n) return <span className={cx("shrink-0 text-faint", className)}>–</span>;
-  return <span className={cx("inline-flex shrink-0 items-baseline justify-end gap-[3px] font-semibold", toneText[t], className)}>{isTop && <StarMark title="Most played in this list" />}{pct(rec)}%</span>;
+  return <span className={withOwn(cx("inline-flex shrink-0 items-baseline justify-end gap-[3px] text-[14.5px] font-bold", toneText[t]), className)}>{isTop && <StarMark title="Most played in this list" />}{pct(rec)}%</span>;
 }
 
 /** Side tint: blue box = Us, orange box = Them. Used instead of the words. */
@@ -262,10 +262,9 @@ export function StarMark({ size, title }: { size?: number | string; title?: stri
   );
 }
 
-/** "16–8 (24)" in the main text color; faded like its win % when there are too few games. */
+/** "16–8 (24)", always quieter than the win % next to it. */
 export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  const few = useTone()(rec) === "faint";
-  return <span className={cx("shrink-0 whitespace-nowrap", few ? "text-sub" : "text-fg", className)}>{fmtRec(rec)}</span>;
+  return <span className={cx("shrink-0 whitespace-nowrap font-normal text-sub", className)}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {

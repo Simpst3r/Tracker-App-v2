@@ -88,7 +88,7 @@ export function PlayersPage() {
             {current ? <Portrait hero={current} size={44} /> : null}
             <div className="min-w-0">
               <h2 className="m-0 truncate text-[18px] font-semibold">{player || "No player"}{current ? ` · ${current}` : ""}</h2>
-              <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={rec} /> · <span className="font-semibold"><Pct rec={rec} /></span></p>
+              <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={rec} /> · <Pct rec={rec} /></p>
             </div>
           </div>
           <div ref={mainScroll} className="scroll-y flex min-h-0 flex-1 flex-col gap-5 pr-1.5 pb-4 pl-4">

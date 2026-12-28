@@ -64,7 +64,7 @@ function BanPanel({ side, hero, vs, onClose }: { side: Side; hero: string; vs: V
           {maps.length ? (
             <TopGroup recs={maps.map((m) => m.rec)}>
               {maps.map((m) => (
-                <div key={m.map} className="grid h-7 grid-cols-[minmax(0,1fr)_auto_58px] items-center gap-2">
+                <div key={m.map} className="grid h-7 grid-cols-[minmax(0,1fr)_auto_64px] items-center gap-2">
                   <MapTag map={m.map} />
                   <RecText rec={m.rec} className="text-[12px]" />
                   <Pct rec={m.rec} className="text-right" />

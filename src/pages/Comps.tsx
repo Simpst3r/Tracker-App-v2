@@ -223,7 +223,7 @@ function Groups({ title, rows }: { title: string; rows: { heroes: string[]; rec:
       <span className="text-[12px] text-sub">{title}</span>
       <TopGroup recs={rows.map((r) => r.rec)}>
       {rows.length ? rows.map((r) => (
-        <div key={r.heroes.join()} className="grid h-10 grid-cols-[minmax(0,1fr)_auto_58px] items-center gap-2 rounded-lg border border-line px-2.5">
+        <div key={r.heroes.join()} className="grid h-10 grid-cols-[minmax(0,1fr)_auto_64px] items-center gap-2 rounded-lg border border-line px-2.5">
           <span className="flex gap-1">{r.heroes.map((h) => <Portrait key={h} hero={h} size={24} />)}</span>
           <RecText rec={r.rec} className="text-[12px]" />
           <Pct rec={r.rec} className="text-right" />

@@ -55,7 +55,8 @@ export function FilterBar({ showWorth = false, legend = true }: { showWorth?: bo
       {(f.type !== "all" || f.opponent || f.range !== "all") && (
         <Button size="icon-sm" variant="ghost" title="Clear filters" aria-label="Clear filters" onClick={() => setFilter(defaultFilter())}><X size={14} /></Button>
       )}
-      {legend && <div className="ml-auto flex shrink-0 items-center gap-4 text-[12px] text-sub">
+      {/* Only whole items show: the last ones wrap out of sight when there is less room. */}
+      {legend && <div className="flex h-5 min-w-0 flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-4 overflow-hidden text-[12px] leading-5 whitespace-nowrap text-sub">
         <Sw cls="bg-[var(--tile-good)] border-[color:var(--tile-good-line)]" label={`${L.green}%+`} />
         <Sw cls="bg-[var(--tile-mid)] border-[color:var(--tile-mid-line)]" label={`${L.yellow}–${L.green - 1}%`} />
         <Sw cls="bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]" label={`Under ${L.yellow}%`} />

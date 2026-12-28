@@ -48,10 +48,12 @@ export function MapsPage() {
           <div className="flex flex-col gap-4 pb-2">
             <Trend all={vs} />
             <Card>
-              <div className="flex h-[44px] items-center gap-5 border-b border-line px-4 text-[13px]">
-                <span className="flex shrink-0 items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
+              <div className="@container border-b border-line">
+              <div className="flex h-[44px] items-center gap-3 px-3 text-[13px] @[680px]:gap-5 @[680px]:px-4">
+                <span className="flex shrink-0 items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} className="text-[12px]" /></span>
                 {scrims.n > 0 && <TypeRecord label="Scrims" rec={scrims} series={lastSeries("Scrim")} />}
                 {matches.n > 0 && <TypeRecord label="Matches" rec={matches} series={lastSeries("Match")} />}
+              </div>
               </div>
               <div className="p-3"><ModeBoard vs={vs} sel={sel} onPick={setSel} flagsOf={flagsOf} /></div>
             </Card>
@@ -69,11 +71,11 @@ type Scored = { s: Series; sc: ReturnType<typeof seriesScore> };
 /** Scrims or Matches: win % and record of the maps, then the score of the last series (never single maps), newest on the right. */
 function TypeRecord({ label, rec, series }: { label: string; rec: Rec; series: Scored[] }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2 text-sub">
-      <span className="shrink-0">{label}</span><Pct rec={rec} /><RecText rec={rec} />
+    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sub @[680px]:gap-2">
+      <span className="shrink-0">{label}</span><Pct rec={rec} /><RecText rec={rec} className="text-[12px] @max-[500px]:hidden" />
       {/* Only whole boxes show: the oldest wrap out of sight when there is less room. */}
       {series.length > 0 && (
-        <span className="ml-1 flex h-[22px] min-w-0 flex-1 flex-row-reverse flex-wrap justify-end gap-x-1 gap-y-4 overflow-hidden">
+        <span className="ml-1 flex h-[22px] @max-[640px]:hidden min-w-0 flex-1 flex-row-reverse flex-wrap justify-end gap-x-1 gap-y-4 overflow-hidden">
           {series.map(({ s, sc }) => (
             <button
               key={s.id}
@@ -135,10 +137,11 @@ function Trend({ all }: { all: View[] }) {
   const patches = cfg.patches.map((p) => ({ ...p, week: bucket(p.date) })).filter((p) => points.some((x) => x.week === p.week));
   return (
     <Card>
+      <div className="@container">
       <div className="flex h-[44px] items-center justify-between gap-3 px-4">
-        <div className="flex items-center gap-5">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap @[680px]:gap-5">
           <h2 className="m-0 text-[14px] font-semibold" title="Each point is the win % of every map up to that week, so the last point matches the win % below">Win % over time</h2>
-          <span className="flex items-center gap-4 text-[12px] text-sub">
+          <span className="flex items-center text-[12px] text-sub @max-[500px]:hidden @[680px]:gap-4">
             {(["match", "scrim"] as const).map((k) => (
               <button
                 key={k}
@@ -152,19 +155,20 @@ function Trend({ all }: { all: View[] }) {
                 {k === "match" ? "Matches" : "Scrims"}
               </button>
             ))}
-            <span className="flex items-center gap-1.5"><span className="h-3 w-0 border-l border-dashed border-sub" />Patch</span>
+            <span className="hidden items-center gap-1.5 @[680px]:flex"><span className="h-3 w-0 border-l border-dashed border-sub" />Patch</span>
           </span>
         </div>
         <div className="flex gap-2">
-          <Select value={mode} onChange={(e) => { setMode(e.target.value); setMap(""); }} className="h-[30px] w-[140px]">
+          <Select value={mode} onChange={(e) => { setMode(e.target.value); setMap(""); }} className="h-[30px] w-[120px]">
             <option value="">All modes</option>
             {cfg.modes.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
           </Select>
-          <Select value={map} onChange={(e) => setMap(e.target.value)} className="h-[30px] w-[190px]">
+          <Select value={map} onChange={(e) => setMap(e.target.value)} className="h-[30px] w-[150px]">
             <option value="">{mode ? `All ${mode} maps` : "All maps"}</option>
             {mapList.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
           </Select>
         </div>
+      </div>
       </div>
       <div className="h-[130px] px-2 pb-2">
         {!list.length ? <Empty className="h-full">No maps in this range</Empty> : (
@@ -254,7 +258,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <PanelHead title={map} sub={<span>{def?.mode} · {fmtRec(rec)} · {pct(rec)}%</span>} onClose={onClose} banner={(x) => <MapBanner map={map} className="shrink-0">{x}</MapBanner>} />
+      <PanelHead title={map} sub={<span className="on-art flex items-center gap-1">{def?.mode} · <RecText rec={rec} /> · <Pct rec={rec} /></span>} onClose={onClose} banner={(x) => <MapBanner map={map} className="shrink-0">{x}</MapBanner>} />
       <div className="scroll-y min-h-0 flex-1">
         {flags.length > 0 && (
           <Section title="Worth a look">
@@ -275,16 +279,17 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
                 // Us / Them groups are shown by tint instead of a label.
                 const side = grp === "Us" ? "border-us-line bg-us-bg" : grp === "Them" ? "border-them-line bg-them-bg" : "";
                 const label = grp && !side;
+                const tight = row.length > 4; // Flashpoint: five boxes in one row
                 return (
                   <div key={grp} className={cx("grid items-center gap-1.5", label ? "grid-cols-[56px_minmax(0,1fr)]" : "grid-cols-1")}>
                     {label && <span className="text-[12px] text-sub">{grp}</span>}
                     <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
                       {row.map((o) => (
-                        <div key={o.label} title={`${grp ? `${grp} ` : ""}${o.label} · ${o.value} (${o.sub})`} className={cx("flex h-[44px] flex-col justify-center rounded-lg border px-1.5", side || "border-line")}>
+                        <div key={o.label} title={`${grp ? `${grp} ` : ""}${o.label} · ${o.value} (${o.sub})`} className={cx("flex h-[44px] flex-col justify-center rounded-lg border", tight ? "px-1" : "px-1.5", side || "border-line")}>
                           <span className="truncate text-[11px] text-sub">{o.label}</span>
-                          <span className="flex items-baseline gap-1">
-                            {o.rec ? <Pct rec={o.rec} className="text-[14px]" /> : <span className="shrink-0 text-[14px] font-semibold">{o.value}</span>}
-                            <span className="shrink-0 text-[11px] text-faint">{o.sub}</span>
+                          <span className={cx("flex items-baseline", tight ? "gap-0.5" : "gap-1")}>
+                            {o.rec ? <Pct rec={o.rec} className={tight ? "text-[13px]" : ""} /> : <span className="shrink-0 text-[14px] font-semibold">{o.value}</span>}
+                            <span className={cx("shrink-0 text-faint", tight ? "text-[10px]" : "text-[11px]")}>{o.sub}</span>
                           </span>
                         </div>
                       ))}
@@ -317,7 +322,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
         <Section title="Comps here">
           <TopGroup recs={comps.map((c) => c.rec)}>
           {comps.length ? comps.map((c) => (
-            <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_58px] items-center gap-2">
+            <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_64px] items-center gap-2">
               <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
               <RecText rec={c.rec} className="text-[12px]" />
               <Pct rec={c.rec} className="text-right" />

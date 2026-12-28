@@ -218,7 +218,7 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
                       <span className="min-w-0 flex-1 truncate text-left text-[12px] font-semibold text-white">{recs.get(m.name) ? shortMap(m.name, m) : m.name}</span>
                       {recs.get(m.name) && (
                         <span className="on-art flex shrink-0 flex-col items-end leading-[13px]">
-                          <Pct rec={recs.get(m.name)!} className="text-[12px]" />
+                          <Pct rec={recs.get(m.name)!} className="text-[13px]" />
                           <span className="text-[10px]">{fmtRec(recs.get(m.name)!)}</span>
                         </span>
                       )}

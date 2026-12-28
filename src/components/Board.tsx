@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useTeam } from "../lib/store";
 import { byPct, enemyHeroes, fmtRec, groupRec, record, type Flag, type Rec, type View } from "../lib/stats";
 import { ROLE_NAMES } from "../lib/defaults";
@@ -52,14 +52,16 @@ export function ModeBoard({ vs, sel, onPick, flagsOf }: { vs: View[]; sel: strin
   return (
     // Control is always played (every series opens on it), so its header never gets the highlight.
     <TopGroup recs={columns.filter((c) => c.mode.name !== ALWAYS_PLAYED).map((c) => c.rec)}>
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+      {/* Smallest window with the sidebar and a panel both open: three columns, so names still fit. */}
+      <div className="@container">
+      <div className={cx("grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-3", columns.length > 3 && "@max-[560px]:grid-cols-3")} style={{ "--cols": columns.length } as CSSProperties}>
         {columns.map((c) => (
           <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
             <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
               <div className="flex items-center gap-[5px]">
                 <ModeIcon mode={c.mode.name} size={20} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
-                <Pct rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[13px]" />
+                <Pct rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} />
               </div>
               <div className="flex justify-end"><RecText rec={c.rec} className="text-[11px]" /></div>
             </div>
@@ -70,6 +72,7 @@ export function ModeBoard({ vs, sel, onPick, flagsOf }: { vs: View[]; sel: strin
             </TopGroup>
           </div>
         ))}
+      </div>
       </div>
     </TopGroup>
   );
@@ -101,7 +104,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
             {g.items.map((e) => (
               <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
                 <Portrait hero={e.hero} size={32} />
-                <Pct rec={e.rec} className="text-[12px]" />
+                <Pct rec={e.rec} className="text-[13px]" />
                 <RecText rec={e.rec} className="text-[10px]" />
               </div>
             ))}

@@ -125,7 +125,8 @@
 
 /* Map art: each map's image lives in one --art variable (see ArtStyles). Fixed image width so a tile that
    resizes during a panel slide only clips the image instead of rescaling it every frame. */
-.art-tile { background: linear-gradient(90deg, rgba(9,9,11,.9), rgba(9,9,11,.6)), var(--art) center / 360px auto no-repeat, #18181b; }
+/* Dark on both ends, so the name on the left and the numbers on the right stay readable; the art shows in the middle. */
+.art-tile { background: linear-gradient(90deg, rgba(9,9,11,.88), rgba(9,9,11,.62) 45%, rgba(9,9,11,.86)), var(--art) center / 360px auto no-repeat, #18181b; }
 .art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.25)), var(--art) center / cover; }
 /* With a win % on it, the right side is dark too. */
 .rated .art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.7)), var(--art) center / cover; }
@@ -133,7 +134,7 @@
 
 /* Text on map art: light inks and bright result colors so everything reads on the dark art overlay. */
 .on-art {
-  --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.72); --faint: rgba(255,255,255,.6);
+  --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.76); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
   --star: #b56cff;
   /* Result borders read clearly over art: full-strength colors at normal width. */
