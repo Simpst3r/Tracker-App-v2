@@ -6,7 +6,7 @@ import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup } from "../components/ui";
 import {
-  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, newestFirst, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeEnd, rangeStart, today, trendStep, type TrendPoint,
+  applyFilter, byPct, byPctAsc, enemyHeroes, fmtRec, groupRec, lineupKey, newestFirst, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeEnd, rangeStart, today, trendStep, type TrendPoint,
   seriesPasses, seriesScore, type Rec, type View,
 } from "../lib/stats";
 import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
@@ -210,16 +210,16 @@ export function Section({ title, sub, children }: { title: string; sub?: string;
 }
 
 /** Portrait strip: hero, our win % (star = most played here), count. `wide` puts the numbers beside the portrait. */
-export function Strip({ items, wide }: { items: { hero: string; rec: Rec }[]; wide?: boolean }) {
+export function Strip({ items, all = items, wide }: { items: { hero: string; rec: Rec }[]; /** The full list, when only part of it is shown: the star goes by this one. */ all?: { hero: string; rec: Rec }[]; wide?: boolean }) {
   if (!items.length) return <Nothing />;
   return (
-    <TopGroup recs={items.map((e) => e.rec)}>
+    <TopGroup recs={all.map((e) => e.rec)}>
       <div className={cx("grid", wide ? "grid-cols-5 gap-1" : "grid-cols-6 gap-1")}>
         {items.map((e) => (
-          <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex min-w-0 items-center", wide ? "gap-1" : "flex-col gap-0.5")}>
-            <Portrait hero={e.hero} size={wide ? 24 : 36} />
+          <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex min-w-0 items-center", wide ? "gap-[3px]" : "flex-col gap-0.5")}>
+            <Portrait hero={e.hero} size={wide ? 22 : 36} />
             <span className={cx("flex flex-col leading-tight", wide ? "items-start" : "items-center")}>
-              <Pct rec={e.rec} className="text-[11px]" />
+              <Pct rec={e.rec} className={cx("text-[11px]", wide && "!gap-px")} />
               <span className="text-[11px] text-sub">{e.rec.n}×</span>
             </span>
           </div>
@@ -246,7 +246,10 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
   const comps = [...groupRec(vs, (v) => (ourStart(v.g).length === 5 ? lineupKey(ourStart(v.g)) : null)).entries()]
     .map(([k, r]) => ({ heroes: k.split(" · "), rec: r })).sort(byPct).slice(0, 3);
   const ourBans = [...groupRec(vs, (v) => v.g.ourBan || null).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(b.rec) - pct(a.rec)).slice(0, 5);
-  const theirBans = [...groupRec(vs, (v) => v.g.theirBan || null).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(a.rec) - pct(b.rec)).slice(0, 5);
+  // Their bans we lose to come first, the ones with enough games ahead of one-offs; the rest follow from the lowest win %.
+  const theirAll = [...groupRec(vs, (v) => v.g.theirBan || null).entries()].map(([hero, r]) => ({ hero, rec: r }));
+  const lossRank = (r: Rec) => (pct(r) >= 50 ? 2 : r.n < cfg.legend.minGames ? 1 : 0);
+  const theirBans = [...theirAll].sort((a, b) => lossRank(a.rec) - lossRank(b.rec) || byPctAsc(a, b)).slice(0, 5);
   const enemies = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(a.rec) - pct(b.rec)).slice(0, 6);
 
   return (
@@ -322,13 +325,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           )) : <Nothing />}
           </TopGroup>
         </Section>
-        <Section title="Bans" sub="win % · times">
+        <Section title="Bans" sub="our win % with the ban · times">
           <div className="flex flex-col gap-1.5">
-            <div className="min-w-0 rounded-lg border border-us-line bg-us-bg p-1.5" title="Our bans"><Strip items={ourBans} wide /></div>
-            <div className="min-w-0 rounded-lg border border-them-line bg-them-bg p-1.5" title="Their bans"><Strip items={theirBans} wide /></div>
+            <div className="min-w-0 rounded-lg border border-us-line bg-us-bg p-1.5" title="Our bans, most used first: our win % on the maps where we banned that hero"><Strip items={ourBans} wide /></div>
+            <div className="min-w-0 rounded-lg border border-them-line bg-them-bg p-1.5" title="Their bans, lowest win % first: our win % on the maps where they banned that hero"><Strip items={theirBans} all={theirAll} wide /></div>
           </div>
         </Section>
-        <Section title="Heroes faced here" sub="win % · maps">
+        <Section title="Heroes faced here" sub="our win % · maps">
           <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played"><Strip items={enemies} /></div>
         </Section>
         <SeriesList vs={vs} />

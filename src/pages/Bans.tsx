@@ -92,7 +92,7 @@ function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string;
       />
       <div ref={scroll} className="scroll-fit min-h-0">
         <table className="t">
-          <colgroup><col style={{ width: "42%" }} /><col style={{ width: "32%" }} /><col style={{ width: "26%" }} /></colgroup>
+          <colgroup><col style={{ width: "37%" }} /><col style={{ width: "35%" }} /><col style={{ width: "28%" }} /></colgroup>
           <thead><tr><th>Hero</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>
           <tbody>
             {groups.map((g) => (

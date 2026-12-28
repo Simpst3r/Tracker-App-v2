@@ -196,7 +196,8 @@ export const toneTile: Record<Tone, string> = {
   good: "bg-[var(--tile-good)] border-[color:var(--tile-good-line)]",
   mid: "bg-[var(--tile-mid)] border-[color:var(--tile-mid-line)]",
   bad: "bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]",
-  faint: "bg-card border-line",
+  // Too few games to judge: no outline, just a quiet fill.
+  faint: "bg-line-soft border-transparent",
 };
 /** Win / loss / draw outline of one map: same fill and line colors as the win % tiles. */
 export const resTile = (r: "W" | "L" | "D" | ""): string => (r === "W" ? toneTile.good : r === "L" ? toneTile.bad : r === "D" ? "bg-[var(--tile-draw)] border-[color:var(--tile-draw-line)]" : "bg-card border-line");
