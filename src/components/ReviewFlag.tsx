@@ -7,11 +7,13 @@ import { cx, Label, Select } from "./ui";
 /** Review priority (click again to clear) plus who asked and who it is for. */
 export function ReviewFlag({ g, inline }: { g: Game; /** Joins the row it sits in; who asked wraps to the next line. */ inline?: boolean }) {
   const { data, update } = useTeam();
-  const r = data.reviews.find((x) => x.gameId === g.id);
+  // Once a review is done its flag is off again; picking a priority reopens it with its notes.
+  const r = data.reviews.find((x) => x.gameId === g.id && !x.done);
   const people = ["Coach", ...data.players.filter((p) => p.active).map((p) => p.name)];
   const setPri = (p: Priority) => update((d) => {
     const ex = d.reviews.find((x) => x.gameId === g.id);
-    if (ex && ex.priority === p && ex.notes.length === 0) d.reviews = d.reviews.filter((x) => x !== ex);
+    if (ex?.done) { ex.done = false; ex.priority = p; }
+    else if (ex && ex.priority === p && ex.notes.length === 0) d.reviews = d.reviews.filter((x) => x !== ex);
     else if (ex) ex.priority = p;
     else d.reviews.push({ id: uid(), gameId: g.id, priority: p, requestedBy: "Coach", forWho: "Team", done: false, created: today(), notes: [] });
   });

@@ -54,6 +54,7 @@ export function App() {
       const k = e.key.toLowerCase();
       if (!data || !e.ctrlKey || e.altKey || e.shiftKey || (k !== "n" && k !== "m")) return;
       e.preventDefault();
+      if (e.repeat) return; // held down: one series is enough
       openSeries(startSeries(update, data, cfg, k === "n" ? "Scrim" : "Match"), true);
     };
     window.addEventListener("keydown", key);
@@ -67,7 +68,7 @@ export function App() {
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-hidden px-8 py-6">
         {save.kind === "error" && (
           <div className="flex h-9 shrink-0 items-center rounded-md border border-bad-line bg-bad-bg px-3 text-[13px] text-bad">
-            <span className="truncate">{save.message} Retrying…</span>
+            <span className="truncate">{save.message}{data ? " Retrying…" : ""}</span>
           </div>
         )}
         {!data && page !== "settings" ? <Welcome /> : <PageView page={page} />}

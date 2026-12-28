@@ -5,8 +5,8 @@ import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, 
 import { ROLE_NAMES } from "../lib/defaults";
 import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
-import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf, missingOf, untouched } from "../lib/entry";
-import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
+import { blankAttack, blankGame, changeMap, deleteGame, deleteSeries, gamesOf, missingOf, untouched } from "../lib/entry";
+import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, playedOt, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
 import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Attack, Game, Result, Role, Scoring, Series, Slot, TeamData } from "../lib/types";
@@ -56,20 +56,23 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     setTab(games.length);
   };
   const saveMap = () => {
+    if (g && tab === games.length - 1 && untouched(g)) return; // already on an empty map
     if (g?.result) setFlash({ id: g.id, n: flash.n + 1 });
     if (tab < games.length - 1) setTab(tab + 1); else addMap();
   };
-  /** The blank map that Save opened after the last one is dropped, so it never shows up in the log. */
+  /** Blank maps after the last one played are dropped, so they never show up in the log. */
   const finish = () => {
     update((d) => {
       const x = d.series.find((y) => y.id === seriesId);
       if (x) x.live = false;
-      const last = gamesOf(d, seriesId).at(-1);
-      if (last && last.order > 1 && untouched(last)) deleteGame(d, last.id);
+      for (const y of gamesOf(d, seriesId).reverse()) {
+        if (y.order < 2 || !untouched(y)) break;
+        deleteGame(d, y.id);
+      }
     });
     onClose();
   };
-  const gaps = games.map((x, i) => ({ i, x, need: missingOf(x) })).filter(({ i, x, need }) => need.length && !(i > 0 && i === games.length - 1 && untouched(x)));
+  const gaps = games.map((x, i) => ({ i, x, need: missingOf(x) })).filter(({ i, need }) => need.length && !(i > 0 && games.slice(i).every(untouched)));
 
   // Keys: W / L / D set the result, Enter saves the map, ← → switch maps.
   useEffect(() => {
@@ -79,7 +82,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
       if (document.querySelector(".z-50")) return; // a picker is open
       const k = e.key.toLowerCase();
       if (k === "w" || k === "l" || (k === "d" && canDraw(scoring))) { e.preventDefault(); editGame((x) => (x.result = k.toUpperCase() as Result)); }
-      else if (e.key === "Enter") { e.preventDefault(); saveMap(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) saveMap(); }
       else if (e.key === "ArrowRight" && tab < games.length - 1) setTab(tab + 1);
       else if (e.key === "ArrowLeft" && tab > 0) setTab(tab - 1);
     };
@@ -95,6 +98,14 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   // A scrim against a team that is not in Partners yet offers to add it, once its name is typed.
   const newTeam = !isMatch && !naming && s.opponent.trim() && !data.partners.some((p) => p.name.toLowerCase() === s.opponent.trim().toLowerCase());
   const opponents = [...new Set([...data.partners.map((p) => p.name), ...data.series.map((x) => x.opponent)].filter(Boolean))].sort();
+
+  /** Same team, same spelling: no stray spaces, and "ember six" becomes the "Ember Six" already known. */
+  const tidyOpponent = () => {
+    const typed = s.opponent.trim();
+    const known = [...data.partners.map((p) => p.name), ...data.series.filter((x) => x.id !== seriesId).map((x) => x.opponent)].find((x) => x && x.toLowerCase() === typed.toLowerCase());
+    const name = known ?? typed;
+    if (name !== s.opponent) editSeries((x) => (x.opponent = name));
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -140,7 +151,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                   </button>
                 )}
               </div>
-              <ComboInput onFocus={() => setNaming(true)} onBlur={() => setNaming(false)} value={s.opponent} options={opponents} placeholder="Team name" autoFocus={!s.opponent} onChange={(v) => editSeries((x) => (x.opponent = v))} />
+              <ComboInput onFocus={() => setNaming(true)} onBlur={() => { setNaming(false); tidyOpponent(); }} value={s.opponent} options={opponents} placeholder="Team name" autoFocus={!s.opponent} onChange={(v) => editSeries((x) => (x.opponent = v))} />
             </div>
             {isMatch && (
               <div className="flex flex-col gap-1.5">
@@ -191,7 +202,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
             <div className="flex flex-col gap-3 rounded-[10px] border border-line px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
+                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => changeMap(x, m, cfg))} />
                   <FillCompSlot g={g} editGame={editGame} />
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -374,7 +385,7 @@ function ScoreEntry({ g, scoring, hybrid, points, edit }: { g: Game; scoring: Sc
       </div>
     );
   }
-  const sum = payloadSummary(g);
+  const sum = payloadSummary(g), ot = playedOt(g);
   const attack = (label: "Us" | "Them", a: Attack, set: (fn: (a: Attack) => void) => void, on: string) => (
     <div className={cx("flex flex-col gap-2 rounded-lg border p-2.5", label === "Us" ? TINT.us : TINT.them)}>
       <div className="flex items-center gap-2">
@@ -418,11 +429,11 @@ function ScoreEntry({ g, scoring, hybrid, points, edit }: { g: Game; scoring: Sc
         {attack("Us", g.us, (fn) => edit((x) => fn(x.us)), CHIP_GOOD)}
         {attack("Them", g.them, (fn) => edit((x) => fn(x.them)), CHIP_BAD)}
       </div>
-      {(g.ot ?? []).map((r, i) => (
+      {ot.map((r, i) => (
         <div key={i} className="flex flex-col gap-1.5">
           <div className="flex h-6 items-center justify-between">
-            <span className="text-[12px] font-semibold text-fg2">Overtime{g.ot.length > 1 ? ` ${i + 1}` : ""}</span>
-            {i === g.ot.length - 1 && (
+            <span className="text-[12px] font-semibold text-fg2">Overtime{ot.length > 1 ? ` ${i + 1}` : ""}</span>
+            {i === ot.length - 1 && (
               <Button size="icon-sm" variant="ghost" title="Remove this overtime round" onClick={() => edit((x) => { x.ot.splice(i, 1); })}><X size={14} /></Button>
             )}
           </div>
@@ -435,7 +446,7 @@ function ScoreEntry({ g, scoring, hybrid, points, edit }: { g: Game; scoring: Sc
       {(() => {
         return needsOvertime(g) ? (
           <Button size="sm" className="self-start" title="Both teams finished: add the round played with the banked time"
-            onClick={() => edit((x) => { x.ot = [...(x.ot ?? []), { us: blankAttack(), them: blankAttack() }]; })}>
+            onClick={() => edit((x) => { x.ot = [...playedOt(x), { us: blankAttack(), them: blankAttack() }]; })}>
             <Plus size={13} />Overtime round
           </Button>
         ) : null;

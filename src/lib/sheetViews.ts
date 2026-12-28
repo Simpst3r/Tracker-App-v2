@@ -4,7 +4,7 @@
 import type { Cell } from "./workbook";
 import type { Attack, Config, Game, Scoring, TeamData } from "./types";
 import { fmtWL, objectives, record, seriesScore, tone, views, type Rec, type View } from "./stats";
-import { payloadScored, reachShort } from "./score";
+import { payloadScored, playedOt, reachShort } from "./score";
 
 export interface Style {
   b?: boolean; i?: boolean; color?: string; fill?: string; align?: "left" | "center" | "right";
@@ -175,7 +175,7 @@ function pointsOf(g: Game, scoring: Scoring): Pt[] {
   }
   if (scoring === "payload") {
     if (!payloadScored(g)) return [];
-    const rounds: { us: Attack; them: Attack }[] = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
+    const rounds: { us: Attack; them: Attack }[] = [{ us: g.us, them: g.them }, ...playedOt(g)];
     return rounds.map((r, i) => [i === 0 ? "Payload" : `OT ${i}`, reachShort(r.us), reachShort(r.them)]);
   }
   return [];

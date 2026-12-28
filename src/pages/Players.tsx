@@ -18,7 +18,7 @@ export function PlayersPage() {
   const mainScroll = useKeepScroll<HTMLDivElement>("players.main");
   const all = useMemo(() => applyFilter(views(data, cfg), filter, cfg), [data, cfg, filter]);
 
-  const mine = useMemo(() => all.filter((v) => playerHeroes(v.g, player).length > 0), [all, player]);
+  const mine = useMemo(() => all.filter((v) => v.g.result && playerHeroes(v.g, player).length > 0), [all, player]);
   const heroes = useMemo(() => [...groupRec(mine, (v) => playerHeroes(v.g, player)).entries()].map(([h, rec]) => ({ hero: h, rec })).sort(byPct), [mine, player]);
   const current = hero && heroes.some((h) => h.hero === hero) ? hero : null;
   const focus = current ? mine.filter((v) => playerHeroes(v.g, player).includes(current)) : mine;

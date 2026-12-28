@@ -1,6 +1,6 @@
 import { Ban, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { reachRest, scoreShort, SEP } from "../lib/score";
+import { playedOt, reachRest, scoreShort, SEP } from "../lib/score";
 import { useTeam } from "../lib/store";
 import { SLOT_ROLES, type Attack, type Game, type Scoring } from "../lib/types";
 import { Portrait, RoleIcon } from "./art";
@@ -51,7 +51,7 @@ export function ScoreDetail({ g, scoring }: { g: Game; scoring: Scoring }) {
       </span>
     </span>
   );
-  const rounds = [{ us: g.us, them: g.them }, ...(g.ot ?? [])];
+  const rounds = [{ us: g.us, them: g.them }, ...playedOt(g)];
   return (
     <div className="flex flex-col gap-1">
       {rounds.map((r, i) => (

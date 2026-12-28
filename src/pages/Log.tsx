@@ -3,7 +3,7 @@ import { FilterBar } from "../components/FilterBar";
 import { monthName } from "../components/pickers";
 import { Button, Card, Empty, Kbd, PageHead, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf, startSeries } from "../lib/entry";
-import { emptyRec, fmtRec, seriesPasses, seriesScore } from "../lib/stats";
+import { emptyRec, fmtRec, newestFirst, seriesPasses, seriesScore } from "../lib/stats";
 import { openSeries, useKeepScroll, useListKeys, usePageState, type LogSel } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 import type { Series } from "../lib/types";
@@ -33,7 +33,7 @@ export function LogPage() {
 
   // The open series always stays listed, even when the filters would hide it.
   const sorted = useMemo(
-    () => data.series.filter((s) => s.id === sel || seriesPasses(s, filter, cfg)).sort((a, b) => b.date.localeCompare(a.date)),
+    () => newestFirst(data.series.filter((s) => s.id === sel || seriesPasses(s, filter, cfg))),
     [data.series, filter, cfg, sel],
   );
   const favorites = sorted.filter((s) => s.favorite);

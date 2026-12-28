@@ -4,7 +4,7 @@ import { byPct, enemyHeroes, fmtRec, groupRec, record, type Flag, type Rec, type
 import { ROLE_NAMES } from "../lib/defaults";
 import type { ModeDef, Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon, useArtOf } from "./art";
-import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneTile, useTone } from "./ui";
+import { cx, Empty, FitName, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneTile, useTone } from "./ui";
 
 /** One map: name, win % and record on a tile outlined by result. Same tile on every page. */
 function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
@@ -19,8 +19,8 @@ function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; 
       title={flags.length ? `${map} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : map}
       className={cx("lift press flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
     >
-      <span className="flex items-center gap-1.5">
-        <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{map}</span>
+      <span className="flex items-center gap-1">
+        <FitName name={map} className={cx("font-medium", tn === "faint" && "text-sub")} />
         <Pct rec={rec} />
       </span>
       <span className="flex items-center gap-2 text-[11px]">
@@ -37,7 +37,7 @@ const NO_FLAGS: Flag[] = [];
 /** Modes and their maps in view, best first. Nothing unplayed is listed. */
 export function boardColumns(vs: View[], modes: ModeDef[]) {
   return modes.map((mode) => {
-    const list = vs.filter((v) => v.mode === mode.name);
+    const list = vs.filter((v) => v.mode === mode.name && v.g.result);
     const maps = new Map<string, View[]>();
     for (const v of list) { if (!maps.has(v.g.map)) maps.set(v.g.map, []); maps.get(v.g.map)!.push(v); }
     return { mode, rec: record(list), tiles: [...maps].map(([map, l]) => ({ map, list: l, rec: record(l) })).sort(byPct) };

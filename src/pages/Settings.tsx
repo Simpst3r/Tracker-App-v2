@@ -7,6 +7,7 @@ import * as be from "../lib/backend";
 import { ROLE_NAMES, shortMap, TAG_SWATCHES, TEAM_SWATCHES } from "../lib/defaults";
 import { pickImage } from "../lib/image";
 import { useKeepScroll, usePageState } from "../lib/pageState";
+import { noteRename } from "../lib/renames";
 import { capFirst } from "../lib/score";
 import { today } from "../lib/stats";
 import { useStore } from "../lib/store";
@@ -212,9 +213,11 @@ function PlayerRow({ i }: { i: number }) {
   useEffect(() => setName(p.name), [p.name]);
   const rename = () => {
     const old = p.name, next = name.trim();
-    if (!next || next === old) { setName(old); return; }
+    // Two players with one name would merge their stats for good.
+    if (!next || next === old || data!.players.some((x, k) => k !== i && x.name.toLowerCase() === next.toLowerCase())) { setName(old); return; }
     update((d) => {
       d.players[i].name = next;
+      if (!old) return; // a new player: empty lineup spots are not theirs
       for (const g of d.games) for (const s of g.ours) if (s.player === old) s.player = next;
       for (const r of d.reviews) { if (r.forWho === old) r.forWho = next; if (r.requestedBy === old) r.requestedBy = next; }
     });
@@ -260,6 +263,7 @@ function MapsModes() {
     next = next.trim();
     if (!next || next === old || cfg.maps.some((x) => x.name === next)) return false;
     setMap(old, (x) => (x.name = next));
+    setCfg((c) => noteRename(c, "maps", old, next));
     if (data) update((d) => { for (const g of d.games) if (g.map === old) g.map = next; });
     return true;
   };
@@ -430,7 +434,7 @@ function HeroRow({ name }: { name: string }) {
   const commit = () => {
     const next = val.trim();
     if (!next || next === name || cfg.heroes.some((x) => x.name === next)) { setVal(name); return; }
-    setCfg((c) => ({ ...c, heroes: c.heroes.map((x) => (x.name === name ? { ...x, name: next } : x)) }));
+    setCfg((c) => noteRename({ ...c, heroes: c.heroes.map((x) => (x.name === name ? { ...x, name: next } : x)) }, "heroes", name, next));
     if (data) update((d) => {
       const fix = (x: string) => (x === name ? next : x);
       for (const g of d.games) {
@@ -468,7 +472,11 @@ function Tags() {
     <Sect
       title="Event tags"
       sub="Colors for Scrim and each tournament. Tournaments show in the Matches dropdown."
-      right={<Button size="sm" onClick={() => setCfg((c) => ({ ...c, tags: [...c.tags, { name: `Tournament ${c.tags.length}`, color: TAG_SWATCHES[c.tags.length % TAG_SWATCHES.length] }] }))}><Plus size={14} />Add tournament</Button>}
+      right={<Button size="sm" onClick={() => {
+        let n = cfg.tags.length;
+        while (cfg.tags.some((t) => t.name === `Tournament ${n}`)) n++;
+        setCfg((c) => ({ ...c, tags: [...c.tags, { name: `Tournament ${n}`, color: TAG_SWATCHES[c.tags.length % TAG_SWATCHES.length] }] }));
+      }}><Plus size={14} />Add tournament</Button>}
     >
       <div className="flex flex-col gap-2">
         {cfg.tags.map((t, i) => (
@@ -477,8 +485,11 @@ function Tags() {
             {t.name === "Scrim"
               ? <span className="w-[220px] px-2.5 font-medium">Scrim</span>
               : <TagName name={t.name} onRename={(next) => {
+                if (cfg.tags.some((x) => x.name.toLowerCase() === next.toLowerCase() && x !== t)) return false;
                 setTag(i, { name: next });
+                setCfg((c) => noteRename(c, "tags", t.name, next));
                 if (data) update((d) => { for (const s of d.series) if (s.tournament === t.name) s.tournament = next; });
+                return true;
               }} />}
             <Swatches value={t.color} onChange={(c) => setTag(i, { color: c })} />
             {t.name !== "Scrim" && (
@@ -491,9 +502,9 @@ function Tags() {
   );
 }
 
-function TagName({ name, onRename }: { name: string; onRename: (n: string) => void }) {
+function TagName({ name, onRename }: { name: string; onRename: (n: string) => boolean }) {
   const [v, setV] = useState(name);
-  const commit = () => { const n = v.trim(); if (n && n !== name) onRename(n); else setV(name); };
+  const commit = () => { const n = v.trim(); if (!n || n === name || !onRename(n)) setV(name); };
   return <Input value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} className="h-[30px] w-[220px]" />;
 }
 
@@ -532,14 +543,24 @@ function PatchRow({ date, label, onDate, onLabel, onRemove }: { date: string; la
 
 /* ---------------- Legend & flags ---------------- */
 
+/** Applies on Enter or when the box loses focus: a half-typed number is never pushed to a limit. */
 function Num({ value, onChange, min = 0, max = 100 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const [v, setV] = useState(String(value));
+  useEffect(() => setV(String(value)), [value]);
+  const commit = () => {
+    const n = v.trim() === "" ? NaN : Math.max(min, Math.min(max, Math.round(Number(v))));
+    setV(String(value));
+    if (Number.isFinite(n) && n !== value) onChange(n);
+  };
   return (
     <Input
       type="number"
-      value={value}
+      value={v}
       min={min}
       max={max}
-      onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n)))); }}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
       className="h-[30px] w-[64px] text-right"
     />
   );
@@ -605,6 +626,8 @@ function DataTab() {
   const [backups, setBackups] = useState<be.BackupInfo[]>([]);
   const [msg, setMsg] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
+  /** A file that is open in Excel, for example, says so here instead of doing nothing. */
+  const attempt = async (fn: () => Promise<void>) => { try { await fn(); } catch (e) { setMsg(String(e)); } };
   const refresh = async () => { if (file) setBackups(await be.listBackups(file)); };
   useEffect(() => { void be.dataDir().then(setDir); }, []);
   useEffect(() => { void refresh(); }, [file, save.backupAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -620,7 +643,7 @@ function DataTab() {
         <Row label="">
           <Button size="sm" onClick={() => void createProfile("Sample Team", true)}>New sample team</Button>
           {file && (confirm === "remove"
-            ? <><Button size="sm" variant="danger" onClick={() => { void removeProfile(file); setConfirm(null); }}>Move {data?.teamName} to backups</Button><Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>Keep</Button></>
+            ? <><Button size="sm" variant="danger" onClick={() => { void attempt(() => removeProfile(file)); setConfirm(null); }}>Move {data?.teamName} to backups</Button><Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>Keep</Button></>
             : <Button size="sm" variant="ghost" onClick={() => setConfirm("remove")}>Remove this team</Button>)}
         </Row>
       </Sect>
@@ -630,7 +653,7 @@ function DataTab() {
         right={file && (
           <div className="flex gap-2">
             {be.isDesktop && <Button size="sm" onClick={() => void be.openFolder("backups")}><FolderOpen size={14} />Open</Button>}
-            <Button size="sm" onClick={async () => { await flush(); const n = await be.backupNow(file, cfg.backupsKept); setMsg(n ? `Saved ${n}` : "Backups need the desktop app"); void refresh(); }}>Back up now</Button>
+            <Button size="sm" onClick={() => attempt(async () => { await flush(); const n = await be.backupNow(file, cfg.backupsKept); setMsg(n ? `Saved ${n}` : "Backups need the desktop app"); void refresh(); })}>Back up now</Button>
           </div>
         )}
       >
@@ -646,7 +669,7 @@ function DataTab() {
               <span className="w-[70px] text-right text-[12px] text-sub">{Math.max(1, Math.round(b.bytes / 1024))} KB</span>
               {confirm === b.file ? (
                 <>
-                  <Button size="sm" variant="danger" onClick={async () => { if (!(await flush())) return; await be.restoreBackup(file!, b.file); await reloadProfile(); setConfirm(null); setMsg(`Restored ${b.name}. The version before it was backed up first.`); }}>Restore</Button>
+                  <Button size="sm" variant="danger" onClick={() => attempt(async () => { if (!(await flush())) return; await be.restoreBackup(file!, b.file); await reloadProfile(); setConfirm(null); setMsg(`Restored ${b.name}. The version before it was backed up first.`); })}>Restore</Button>
                   <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button>
                 </>
               ) : <Button size="sm" variant="ghost" onClick={() => setConfirm(b.file)}>Restore…</Button>}

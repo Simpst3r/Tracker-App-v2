@@ -6,6 +6,7 @@ import type { Config, TeamData } from "./types";
 import { fromWorkbook, toWorkbook } from "./workbook";
 import { sheetViews } from "./sheetViews";
 import { clearPageState, commitTyping } from "./pageState";
+import { applyRenames } from "./renames";
 import { undoConfig, undoData } from "./undo";
 
 export type SaveState = { kind: "idle" | "pending" | "saving" | "saved" | "error"; message?: string; at?: number; backupAt?: number };
@@ -164,7 +165,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (f: string) => {
     const wb = await be.loadProfile(f);
-    const d = fromWorkbook(wb);
+    const d = applyRenames(fromWorkbook(wb), cfgRef.current);
     if (!d.teamName) d.teamName = f.replace(/\.xlsx$/i, "");
     fileRef.current = f;
     dataRef.current = d;
@@ -223,6 +224,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (pick) {
         try { await openProfile(pick.file); } catch (e) { setSave({ kind: "error", message: String(e) }); }
       }
+      // Map names are measured to fit their tiles, so the font has to be there first.
+      try { await document.fonts.load('500 13px "Inter Variable"'); } catch { /* the fallback font still works */ }
       setReady(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

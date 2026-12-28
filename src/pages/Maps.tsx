@@ -6,7 +6,7 @@ import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup } from "../components/ui";
 import {
-  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
+  applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, newestFirst, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeEnd, rangeStart, today, trendStep, type TrendPoint,
   seriesPasses, seriesScore, type Rec, type View,
 } from "../lib/stats";
 import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
@@ -32,9 +32,7 @@ export function MapsPage() {
   const scrims = record(vs.filter((v) => v.s.type === "Scrim"));
   const matches = record(vs.filter((v) => v.s.type === "Match"));
   /** The newest finished series in view, newest first. */
-  const lastSeries = (type: SeriesType) => data.series
-    .filter((s) => s.type === type && !s.live && seriesPasses(s, filter, cfg))
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const lastSeries = (type: SeriesType) => newestFirst(data.series.filter((s) => s.type === type && !s.live && seriesPasses(s, filter, cfg)))
     .map((s) => ({ s, sc: seriesScore(gamesOf(data, s.id)) }))
     .filter((x) => x.sc.res)
     .slice(0, 6);
@@ -101,10 +99,10 @@ function Trend({ all }: { all: View[] }) {
   const [show, setShow] = useState({ match: true, scrim: true });
   const toggle = (k: "match" | "scrim") => setShow((x) => (x[k] && !x[k === "match" ? "scrim" : "match"] ? x : { ...x, [k]: !x[k] }));
   const mapList = cfg.maps.filter((m) => !mode || m.mode === mode);
-  const list = all.filter((v) => (!mode || v.mode === mode) && (!map || v.g.map === map)).sort((a, b) => a.date.localeCompare(b.date));
+  const list = all.filter((v) => (!mode || v.mode === mode) && (!map || v.g.map === map));
   // The x-axis spans the date range picked in the filter bar.
   const from = rangeStart(filter, cfg);
-  const to = filter.range === "all" ? "" : filter.range === "custom" ? filter.to || today() : today();
+  const to = filter.range === "all" ? "" : filter.range === "custom" ? rangeEnd(filter) || today() : today();
   const points = weeklyTrend(list, from, to);
   const daily = points.length > 1 && trendStep(points[0].week, points[points.length - 1].week) === 1;
   const bucket = (d: string) => (daily ? d : weekStart(d));
@@ -342,7 +340,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
 /** The games behind this panel's numbers, newest first. A click opens the series in the log. */
 export function SeriesList({ vs, maps }: { vs: View[]; maps?: boolean }) {
   const [all, setAll] = useState(false);
-  const list = [...vs].reverse();
+  const list = vs.filter((v) => v.g.result).reverse();
   return (
     <Section title="Series" sub={`${list.length} played`}>
       <div className="-mx-2 flex flex-col">

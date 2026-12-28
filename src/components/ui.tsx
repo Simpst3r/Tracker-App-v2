@@ -2,7 +2,7 @@ import { Check, Copy as CopyIcon, X } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { Rec, Tone } from "../lib/stats";
-import { fmtRec, pct, tone } from "../lib/stats";
+import { fmtRec, pct, tone, topCut } from "../lib/stats";
 import { useStore } from "../lib/store";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -210,6 +210,22 @@ export function useTone() {
   return (r: Rec) => tone(r, cfg);
 }
 
+const pen = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+const widths = new Map<string, number>();
+/** Text width in em, measured once per name. */
+const em = (s: string) => {
+  if (!widths.has(s) && pen) { pen.font = `500 100px ${getComputedStyle(document.body).fontFamily}`; widths.set(s, pen.measureText(s).width / 100); }
+  return widths.get(s) ?? s.length * 0.6;
+};
+/** A name that shrinks a little when it would be cut off, then ends in an ellipsis. Pure CSS, so it follows a sliding panel. */
+export function FitName({ name, className }: { name: string; className?: string }) {
+  return (
+    <span className="min-w-0 flex-1" style={{ containerType: "inline-size" }}>
+      <span className={cx("block truncate", className)} style={{ fontSize: `clamp(10.5px, calc(100cqw / ${(em(name) * 1.02).toFixed(3)}), 1em)`, lineHeight: "20px" }}>{name}</span>
+    </span>
+  );
+}
+
 /** "68%" colored by the legend, with the star to its left when it is one of the most-played in its list. */
 export function Pct({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
   const t = useTone()(rec);
@@ -223,23 +239,14 @@ export function Pct({ rec, className, noTop }: { rec: Rec; className?: string; n
 export const TINT = { us: "border-us-line bg-us-bg", them: "border-them-line bg-them-bg" } as const;
 
 /* ---------- most-played highlight ----------
- * In every list, the 2 records with the most games played get a star left of their win %.
+ * In every list, the 1 or 2 records with the most games played get a star left of their win % (see topCut).
  * Wrap a list in <TopGroup recs={...}> and every Pct inside checks itself. */
 const TopCtx = createContext<number>(Infinity);
-export const TOP_N = 2;
 /** Every series opens on this mode, so its header never gets the most-played highlight. */
 export const ALWAYS_PLAYED = "Control";
-/** Games-played cutoff for the top N of a list (ties at the cutoff are all highlighted). */
-export function topCut(ns: number[], n = TOP_N): number {
-  const sorted = ns.filter((x) => x > 0).sort((a, b) => b - a);
-  if (!sorted.length) return Infinity;
-  const cut = sorted[Math.min(n, sorted.length) - 1];
-  // When everything ties (e.g. every comp played once), nothing stands out, so highlight nothing.
-  if (sorted.length > n && sorted[sorted.length - 1] >= cut) return Infinity;
-  return cut;
-}
 export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children: ReactNode }) {
-  const cut = topCut(recs.map((r) => (typeof r === "number" ? r : r.n)));
+  const { cfg } = useStore();
+  const cut = topCut(recs.map((r) => (typeof r === "number" ? r : r.n)), cfg.legend.minGames);
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };

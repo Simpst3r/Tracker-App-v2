@@ -92,13 +92,13 @@ function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string;
       />
       <div ref={scroll} className="scroll-fit min-h-0">
         <table className="t">
-          <colgroup><col /><col style={{ width: 58 }} /><col style={{ width: 126 }} /><col style={{ width: 86 }} /></colgroup>
-          <thead><tr><th>Hero</th><th className="n">Times</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>
+          <colgroup><col style={{ width: "42%" }} /><col style={{ width: "32%" }} /><col style={{ width: "26%" }} /></colgroup>
+          <thead><tr><th>Hero</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>
           <tbody>
             {groups.map((g) => (
               <Fragment key={g.role || "other"}>
                 <tr>
-                  <td colSpan={4} className="!h-8 bg-bg/60 !text-[12px] font-semibold text-fg2">
+                  <td colSpan={3} className="!h-8 bg-bg/60 !text-[12px] font-semibold text-fg2">
                     <span className="flex items-center gap-1.5">
                       {g.role && <RoleIcon role={g.role} size={14} />}
                       {g.role ? ROLE_NAMES[g.role] : "Other"}
@@ -110,7 +110,6 @@ function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string;
                 {g.rows.map((r) => (
                   <tr key={r.hero} data-item={`${side}:${r.hero}`} onClick={() => onPick(`${side}:${r.hero}`)} className={cx("click", sel === `${side}:${r.hero}` && "sel", tone(r.rec) === "faint" && "text-faint")}>
                     <td><HeroCell hero={r.hero} /></td>
-                    <td className="n">{r.rec.n}</td>
                     <td className="n"><RecText rec={r.rec} /></td>
                     <td className="n"><Pct rec={r.rec} /></td>
                   </tr>
@@ -118,7 +117,7 @@ function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string;
                 </TopGroup>
               </Fragment>
             ))}
-            {!groups.length && <tr><td colSpan={4} className="!h-20 text-center text-[12px] text-faint">{NOTHING}</td></tr>}
+            {!groups.length && <tr><td colSpan={3} className="!h-20 text-center text-[12px] text-faint">{NOTHING}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,16 +1,13 @@
 import type { Attack, Config, Game, Series, SeriesType, Slot, TeamData } from "./types";
 import { SLOT_ROLES } from "./types";
-import { today } from "./stats";
+import { canDraw } from "./score";
+import { newestFirst, today } from "./stats";
 import { emptySlots, uid } from "./workbook";
 
 /** Our default five: last lineup used, else the first active players by role. */
 export function defaultOurs(d: TeamData, prev?: Game): Slot[] {
   if (prev) return prev.ours.map((s) => ({ player: s.player, heroes: s.heroes.slice(0, 1) }));
-  const last = [...d.games].sort((a, b) => {
-    const sa = d.series.find((s) => s.id === a.seriesId)?.date ?? "";
-    const sb = d.series.find((s) => s.id === b.seriesId)?.date ?? "";
-    return sb.localeCompare(sa) || b.order - a.order;
-  })[0];
+  const last = newestFirst(d.series).map((s) => gamesOf(d, s.id).at(-1)).find((g) => g);
   if (last && last.ours.some((s) => s.player)) return last.ours.map((s) => ({ player: s.player, heroes: [] }));
   const used = new Set<string>();
   return SLOT_ROLES.map((role) => {
@@ -40,7 +37,7 @@ export function addSeries(d: TeamData, type: SeriesType, tournament: string): Se
 
 /** Adds a scrim or match (matches start on the last tournament played) and returns its id. */
 export function startSeries(update: (fn: (d: TeamData) => void) => void, data: TeamData, cfg: Config, type: SeriesType): string {
-  const last = data.series.filter((s) => s.type === "Match").sort((a, b) => b.date.localeCompare(a.date))[0]?.tournament;
+  const last = newestFirst(data.series).find((s) => s.type === "Match")?.tournament;
   let id = "";
   update((d) => { id = addSeries(d, type, last ?? cfg.tags.find((t) => t.name !== "Scrim")?.name ?? "").id; });
   return id;
@@ -63,6 +60,18 @@ export function deleteGame(d: TeamData, gameId: string) {
   d.games = d.games.filter((x) => x.id !== gameId);
   d.reviews = d.reviews.filter((r) => r.gameId !== gameId);
   gamesOf(d, g.seriesId).forEach((x, i) => (x.order = i + 1));
+}
+
+/** Picks another map. Points belong to the old map; scores and draws stay only where the new mode has them. */
+export function changeMap(g: Game, map: string, cfg: Config) {
+  if (g.map === map) return;
+  const modeOf = (m: string) => cfg.modes.find((x) => x.name === cfg.maps.find((y) => y.name === m)?.mode);
+  const from = modeOf(g.map), to = modeOf(map);
+  g.map = map;
+  g.points = [];
+  if (from?.name === to?.name) return;
+  Object.assign(g, { us: blankAttack(), them: blankAttack(), ot: [], pushUs: null, pushThem: null, pushUsFull: false, pushThemFull: false });
+  if (g.result === "D" && to && !canDraw(to.scoring)) g.result = "";
 }
 
 /** Nothing entered yet: the next map that Save opens. Our carried-over lineup doesn't count. */

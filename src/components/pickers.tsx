@@ -237,12 +237,13 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const fmtDate = (iso: string, withYear = true) => {
-  if (!iso) return "";
   const [y, m, d] = iso.split("-").map(Number);
+  if (!MONTHS[m - 1] || !d) return iso; // not a date (edited by hand in Excel): show it as it is
   return `${MONTHS[m - 1].slice(0, 3)} ${d}${withYear ? `, ${y}` : ""}`;
 };
 export const monthName = (iso: string) => {
   const [y, m] = iso.split("-").map(Number);
+  if (!MONTHS[m - 1]) return "No date";
   return `${MONTHS[m - 1]} ${y}`;
 };
 

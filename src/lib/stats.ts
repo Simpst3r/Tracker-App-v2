@@ -42,16 +42,21 @@ export function addDays(iso: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Newest first; on the same day, the one entered last comes first. */
+export const newestFirst = (list: Series[]) => [...list].reverse().sort((a, b) => b.date.localeCompare(a.date));
+
 export function views(data: TeamData, cfg: Config): View[] {
   const modeOf = new Map(cfg.maps.map((m) => [m.name, m.mode]));
   const sById = new Map(data.series.map((s) => [s.id, s]));
+  const at = new Map(data.series.map((s, i) => [s.id, i]));
   const out: View[] = [];
   for (const g of data.games) {
     const s = sById.get(g.seriesId);
     if (!s || !g.map) continue;
     out.push({ g, s, mode: modeOf.get(g.map) ?? "Other", date: s.date });
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.g.order - b.g.order);
+  // Two series on one day stay whole, in the order they were entered.
+  return out.sort((a, b) => a.date.localeCompare(b.date) || at.get(a.s.id)! - at.get(b.s.id)! || a.g.order - b.g.order);
 }
 
 export function rangeStart(f: Filter, cfg: Config): string {
@@ -62,9 +67,12 @@ export function rangeStart(f: Filter, cfg: Config): string {
     const p = [...cfg.patches].filter((x) => x.date <= today()).sort((a, b) => b.date.localeCompare(a.date))[0];
     return p ? p.date : "";
   }
-  if (f.range === "custom") return f.from;
+  if (f.range === "custom") return realDate(f.from);
   return "";
 }
+/** Typing a year passes through 0002, 0020 and 0202: those are not dates yet. */
+const realDate = (d: string) => (d >= "2000" ? d : "");
+export const rangeEnd = (f: Filter) => (f.range === "custom" ? realDate(f.to) : "");
 
 export function seriesPasses(s: Series, f: Filter, cfg: Config): boolean {
   if (f.type !== "all" && s.type !== f.type) return false;
@@ -72,12 +80,22 @@ export function seriesPasses(s: Series, f: Filter, cfg: Config): boolean {
   if (f.opponent && s.opponent !== f.opponent) return false;
   const from = rangeStart(f, cfg);
   if (from && s.date < from) return false;
-  if (f.range === "custom" && f.to && s.date > f.to) return false;
+  const to = rangeEnd(f);
+  if (to && s.date > to) return false;
   return true;
 }
 
 export function applyFilter(vs: View[], f: Filter, cfg: Config): View[] {
   return vs.filter((v) => seriesPasses(v.s, f, cfg));
+}
+
+/** Games played needed for the most-played star, or Infinity for none. At most 2 per list, 1 in a list of 3 or fewer.
+ *  Never under `min` games, and a tie that would go over that is left out, so a star always means something. */
+export function topCut(ns: number[], min: number): number {
+  const sorted = ns.filter((x) => x > 0).sort((a, b) => b - a);
+  if (sorted.length < 2) return Infinity;
+  for (let k = sorted.length <= 3 ? 1 : 2; k > 0; k--) if (sorted[k - 1] > sorted[k]) return Math.max(sorted[k - 1], min);
+  return Infinity;
 }
 
 export function record(vs: View[]): Rec {
@@ -89,6 +107,8 @@ export function record(vs: View[]): Rec {
 export function groupRec<K>(vs: View[], key: (v: View) => K | K[] | null | undefined): Map<K, Rec> {
   const m = new Map<K, Rec>();
   for (const v of vs) {
+    // A map with no result yet is not a game played, so it never makes a "0–0 (0)" row.
+    if (!v.g.result) continue;
     const k = key(v);
     if (k === null || k === undefined) continue;
     for (const kk of Array.isArray(k) ? [...new Set(k)] : [k]) {
@@ -210,6 +230,7 @@ export function objectives(vs: View[], scoring: string, points: string[]): Objec
 export interface Flag { rule: string; text: string; short: string }
 
 export function worthFlags(mapViews: View[], rules: WorthRules): Flag[] {
+  mapViews = mapViews.filter((v) => v.g.result);
   const out: Flag[] = [];
   const r = record(mapViews);
   if (rules.lowPct.on && r.n >= rules.lowPct.min && pct(r) <= rules.lowPct.pct)
@@ -286,6 +307,17 @@ export function tone(r: Rec, cfg: Config): Tone {
   const p = pct(r);
   if (r.n < cfg.legend.minGames) return "faint";
   return p >= cfg.legend.green ? "good" : p >= cfg.legend.yellow ? "mid" : "bad";
+}
+
+/** Which comp hero stands in each of the five spots (T D D S S), -1 = empty. Heroes with no free spot of their role take what is left. */
+export function compSpots(heroes: string[], roleOf: Map<string, Role>): number[] {
+  const at: number[] = SLOT_ROLES.map(() => -1), rest: number[] = [];
+  heroes.slice(0, at.length).forEach((h, i) => {
+    const p = SLOT_ROLES.findIndex((r, k) => at[k] < 0 && r === roleOf.get(h));
+    if (p >= 0) at[p] = i; else rest.push(i);
+  });
+  for (const i of rest) at[at.indexOf(-1)] = i;
+  return at;
 }
 
 /** Spreads a comp's 5 heroes over our 5 lineup rows (T D D S S): each hero goes to a row of its role,

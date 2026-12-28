@@ -4,7 +4,7 @@ import { initials, RoleIcon } from "../components/art";
 import { fmtDate } from "../components/pickers";
 import { Button, Card, CopyButton, cx, InputCopy, Empty, NOTHING, Input, Label, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, useNarrow } from "../components/ui";
 import { gamesOf } from "../lib/entry";
-import { emptyRec, add, seriesScore } from "../lib/stats";
+import { emptyRec, add, newestFirst, seriesScore } from "../lib/stats";
 import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
 import type { Partner } from "../lib/types";
@@ -105,8 +105,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
   const removeRow = (label: string, fn: (x: Partner) => void) => remove(label, (d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
   const ensure = (x: Partner) => { if (!x.players.length) x.players.push({ name: "", role: "" }); };
   const edit = (fn: (x: Partner) => void) => update((d) => { const x = d.partners.find((y) => y.id === p.id); if (x) fn(x); });
-  const recent = data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())
-    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const recent = newestFirst(data.series.filter((s) => s.type === "Scrim" && s.opponent.toLowerCase() === p.name.toLowerCase())).slice(0, 5);
   return (
     <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
       <PanelHead

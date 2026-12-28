@@ -5,14 +5,14 @@ import { ReplayCode, ScoreText, useScoring } from "../components/ScoreDetail";
 import { cx, resTile, ResultChip, StarMark, TagChip } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { gamesOf } from "../lib/entry";
-import { scoreShort as scoreLine } from "../lib/score";
+import { playedOt, scoreShort as scoreLine } from "../lib/score";
 import { seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Game, Series } from "../lib/types";
 
 export const COLS = 6;
 
-const weekday = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }); // tiles per series row; scrims go up to 6 maps
+const weekday = (iso: string) => !/^\d{4}-\d\d-\d\d$/.test(iso) ? "" : new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }); // tiles per series row; scrims go up to 6 maps
 
 export function FavStar({ s }: { s: Series }) {
   const { update } = useTeam();
@@ -84,7 +84,7 @@ function MapTile({ g, narrow }: { g: Game; narrow: boolean }) {
         {!narrow && <span className={cx("ml-auto shrink-0 text-[11px] font-semibold", R)}>{g.result || "–"}</span>}
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className={cx("min-w-0 flex-1 truncate text-[11px] text-sub", narrow && !!g.ot?.length && "tracking-[-0.65px]")}><ScoreText g={g} scoring={scoring} onArt={art.on} tight={narrow} /></span>
+        <span className={cx("min-w-0 flex-1 truncate text-[11px] text-sub", narrow && playedOt(g).length > 0 && "tracking-[-0.65px]")}><ScoreText g={g} scoring={scoring} onArt={art.on} tight={narrow} /></span>
         {!narrow && g.replay && <ReplayCode code={g.replay} onArt={art.on} className="!h-[18px] !px-1 !text-[10px]" />}
       </span>
     </div>

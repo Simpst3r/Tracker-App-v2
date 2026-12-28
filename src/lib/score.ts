@@ -35,6 +35,18 @@ function roundResult(u: Attack, t: Attack): Result | "" {
   return u.caps === 0 && u.meters === 0 && t.meters === 0 ? "D" : "";
 }
 
+/** Overtime rounds that count: each needs both teams to have finished the round before it. */
+export function playedOt(g: Game): Game["ot"] {
+  const out: Game["ot"] = [];
+  let last: { us: Attack; them: Attack } = g;
+  for (const r of g.ot ?? []) {
+    if (last.us.caps < 3 || last.them.caps < 3) break;
+    out.push(r);
+    last = r;
+  }
+  return out;
+}
+
 /** Result implied by the score, or "" when the score alone can't say. */
 export function deriveResult(g: Game, scoring: Scoring): Result | "" {
   if (scoring === "control" || scoring === "flashpoint") {
@@ -64,7 +76,7 @@ export function deriveResult(g: Game, scoring: Scoring): Result | "" {
 
 /** Both teams finished the last round entered, so the map needs one more. */
 export const needsOvertime = (g: Game) => {
-  const last = g.ot?.length ? g.ot[g.ot.length - 1] : g;
+  const last = playedOt(g).at(-1) ?? g;
   return last.us.caps >= 3 && last.them.caps >= 3;
 };
 
@@ -94,8 +106,8 @@ export function reachRest(a: Attack): string {
 /** Our part and theirs are kept apart so the editor can tint them (blue = us, orange = them) instead of naming sides. */
 export function payloadSummary(g: Game): { pre: string; us: string; them: string; res: Result | "" } {
   const res = deriveResult(g, "payload");
-  const n = g.ot?.length ?? 0;
-  const { us: u, them: t } = n ? g.ot[n - 1] : g;
+  const ot = playedOt(g), n = ot.length;
+  const { us: u, them: t } = n ? ot[n - 1] : g;
   const pre = n ? `OT${n > 1 ? ` ${n}` : ""} · ` : "";
   return { pre, us: reach(u), them: reach(t), res };
 }
@@ -111,8 +123,8 @@ export function scoreLine(g: Game, scoring: Scoring): string {
     return g.pushUs === null && g.pushThem === null && !g.pushUsFull && !g.pushThemFull ? "" : `${f(g.pushUsFull, g.pushUs)} vs ${f(g.pushThemFull, g.pushThem)}`;
   }
   if (!payloadScored(g)) return "";
-  const last = g.ot?.length ? g.ot[g.ot.length - 1] : null;
-  return last ? `OT${g.ot.length > 1 ? ` ${g.ot.length}` : ""}: ${reach(last.us)} vs ${reach(last.them)}` : `${reach(g.us)} vs ${reach(g.them)}`;
+  const ot = playedOt(g), last = ot.at(-1);
+  return last ? `OT${ot.length > 1 ? ` ${ot.length}` : ""}: ${reach(last.us)} vs ${reach(last.them)}` : `${reach(g.us)} vs ${reach(g.them)}`;
 }
 
 export const canDraw = (scoring: Scoring) => scoring === "payload" || scoring === "push";
@@ -137,7 +149,8 @@ export function scoreShort(g: Game, scoring: Scoring, tight = false): string {
     return `${f(g.pushUsFull, g.pushUs)}${SEP}${f(g.pushThemFull, g.pushThem)}`;
   }
   if (!payloadScored(g)) return "";
-  const last = g.ot?.length ? g.ot[g.ot.length - 1] : { us: g.us, them: g.them };
+  const ot = playedOt(g).length > 0;
+  const last = playedOt(g).at(-1) ?? { us: g.us, them: g.them };
   // Tight on purpose so log tiles never cut it off: "Full 0:49 · A+33", "B+12 · 0+20".
-  return `${g.ot?.length ? "OT " : ""}${reachShort(last.us, tight)}${tight && g.ot?.length ? "\u200a·\u200a" : SEP}${reachShort(last.them, tight)}`;
+  return `${ot ? "OT " : ""}${reachShort(last.us, tight)}${tight && ot ? "\u200a·\u200a" : SEP}${reachShort(last.them, tight)}`;
 }

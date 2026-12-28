@@ -62,7 +62,7 @@ export function FilterBar({ showWorth = false, legend = true }: { showWorth?: bo
         {showWorth && (
           <span className="font-medium text-bad" title="Red text on a map tile says why it is worth a look">Worth a look</span>
         )}
-        <span className="flex items-center gap-1" title="In each list, the 2 records with the most games played"><StarMark size={14} />Most played</span>
+        <span className="flex items-center gap-1" title="The most games played in each list: up to 2, or 1 in a short list"><StarMark size={14} />Most played</span>
         <span className="text-faint">Faded = under {L.minGames}</span>
       </div>}
     </div>

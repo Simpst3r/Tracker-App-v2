@@ -51,7 +51,7 @@ export function ReviewPage() {
                     <td><span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", PRI_CLS[r.priority])}>{r.priority}</span></td>
                     <td><MapTag map={g.map || "No map"} /></td>
                     <td><TagChip name={s.type === "Match" ? s.tournament || "Match" : "Scrim"} /></td>
-                    <td className="font-medium">{s.opponent}</td>
+                    <td className="font-medium">{s.opponent || "–"}</td>
                     <td className="text-fg2">{fmtDate(s.date, false)}</td>
                     <td className="text-fg2"><ForWho name={r.forWho} /></td>
                     <td className="c text-sub">{r.notes.length || "–"}</td>
@@ -106,7 +106,7 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
     <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
       <PanelHead
         title={g.map || "No map"}
-        sub={<span className="truncate">{s.type === "Match" ? s.tournament : "Scrim"} · {s.opponent} · {fmtDate(s.date)}</span>}
+        sub={<span className="truncate">{[s.type === "Match" ? s.tournament || "Match" : "Scrim", s.opponent, fmtDate(s.date)].filter(Boolean).join(" · ")}</span>}
         onClose={onClose}
         banner={(x) => <MapBanner map={g.map} className="shrink-0">{x}</MapBanner>}
         right={<Button size="sm" className="!border-white/35 !bg-black/40 !text-white hover:!bg-black/60" title="See the whole series in the Log" onClick={() => openSeries(s.id)}>Open series</Button>}

@@ -71,6 +71,8 @@ export interface Config {
   mapArtTiles: boolean;
   /** Show each player's win % on the player tabs in Heroes. */
   playerPct: boolean;
+  /** Old name to new name. Settings are shared by every team, so a team file saved before a rename is updated when it opens. */
+  renames?: Partial<Record<"maps" | "heroes" | "tags", Record<string, string>>>;
 }
 
 /* ---------- Team data (one .xlsx per team) ---------- */

@@ -42,7 +42,7 @@ export function useKeepScroll<T extends HTMLElement>(key: string) {
 export type LogSel = { id: string; edit: boolean } | null;
 /** Leaving a text box first makes it keep what was typed (names save when the box loses focus). */
 export const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur?.();
-export function goTo(page: string) { commitTyping(); setPageState(PAGE, page); }
+export function goTo(page: string) { commitTyping(); setPageState(SEARCH, false); setPageState(PAGE, page); }
 /** Opens a series in the log, from anywhere. */
 export function openSeries(id: string, edit = false) {
   setPageState("log.sel", { id, edit });

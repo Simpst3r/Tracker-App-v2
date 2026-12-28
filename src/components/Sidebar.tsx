@@ -2,6 +2,7 @@ import { Ban, Check, ChevronsLeft, ClipboardList, LayoutDashboard, List, Phone, 
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useStore } from "../lib/store";
 import type { TeamData } from "../lib/types";
+import { newestFirst } from "../lib/stats";
 import { openSearch } from "../lib/pageState";
 import { abbreviate } from "./art";
 import { Button, cx, Input, Popover } from "./ui";
@@ -23,7 +24,7 @@ export const NAV: { id: Page; label: string; icon: typeof List }[] = [
 export function teamEvent(d: TeamData | null): string {
   if (!d) return "";
   if (d.event?.trim()) return d.event.trim();
-  return [...d.series].filter((s) => s.type === "Match" && s.tournament).sort((a, b) => b.date.localeCompare(a.date))[0]?.tournament ?? "";
+  return newestFirst(d.series).find((s) => s.type === "Match" && s.tournament)?.tournament ?? "";
 }
 
 /** Largest size, up to max, at which the code fits the 37px inside the badge. Goes by letter width: "OWCSO" needs far more room than "FLS6". */

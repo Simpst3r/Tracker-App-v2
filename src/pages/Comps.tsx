@@ -5,10 +5,10 @@ import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { LineupPicker } from "../components/pickers";
 import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
-import { applyFilter, byPct, compMatches, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
+import { applyFilter, byPct, compMatches, compSpots, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
-import { SLOT_ROLES } from "../lib/types";
+import { SLOT_ROLES, type Role } from "../lib/types";
 import { ROLE_NAMES } from "../lib/defaults";
 import { uid } from "../lib/workbook";
 
@@ -34,7 +34,7 @@ export function CompsPage() {
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k)!.push(v);
     }
-    return [...groups.entries()].filter(([, l]) => l.length >= 2)
+    return [...groups.entries()].filter(([, l]) => record(l).n >= 2)
       .map(([k, list]) => ({ key: k, name: "", heroes: k.split(" · "), swaps: [], rec: record(list), list })).sort(byPct);
   }, [vs, data.comps]);
 
@@ -112,6 +112,8 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
   const { update, remove, cfg } = useTeam();
   const mainScroll = useKeepScroll<HTMLDivElement>(`comps.main.${e.key}`);
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  const spots = compSpots(e.heroes, roleOf);
+  const firstFree = (role: Role) => SLOT_ROLES.findIndex((r, k) => r === role && spots[k] < 0);
   // k = -1 edits the comp hero itself; k >= 0 edits its k-th swap.
   const [pick, setPick] = useState<{ i: number; k: number } | null>(null);
   const [map, setMap] = usePageState<string | null>(`comps.map.${e.key}`, null);
@@ -129,21 +131,22 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
         <div className="flex min-w-0 items-center gap-3">
           {!e.all && <div className={cx("flex items-start", e.compId ? "gap-2" : "gap-1")}>
             {e.compId
-              ? SLOT_ROLES.map((slotRole, i) => {
+              ? SLOT_ROLES.map((slotRole, spot) => {
+                const i = spots[spot];
                 const core = e.heroes[i];
                 const role = (core && roleOf.get(core)) || slotRole;
                 const alts = e.swaps[i] ?? [];
                 const inComp = [...e.heroes, ...e.swaps.flat()];
                 return (
-                  <span key={i} className="relative flex min-w-9 flex-col items-center gap-1">
-                    <button type="button" onClick={() => setPick(pick?.i === i && pick.k === -1 ? null : { i, k: -1 })} aria-label="Change hero" title={core}>
+                  <span key={spot} className="relative flex min-w-9 flex-col items-center gap-1">
+                    <button type="button" onClick={() => { const s = i < 0 ? firstFree(slotRole) : spot; setPick(pick?.i === s && pick.k === -1 ? null : { i: s, k: -1 }); }} aria-label="Change hero" title={core}>
                       {core ? <Portrait hero={core} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-line text-faint">+</span>}
                     </button>
                     {/* Swaps: heroes that can stand in for this one without changing the comp. */}
                     {core && (
                       <span className="flex h-[18px] items-center gap-0.5" title={alts.length ? `Swaps: ${alts.join(", ")}` : "Add a swap"}>
                         {alts.map((h, k) => (
-                          <button key={h} type="button" onClick={() => setPick(pick?.i === i && pick.k === k ? null : { i, k })} aria-label={`Swap ${h}`}>
+                          <button key={h} type="button" onClick={() => setPick(pick?.i === spot && pick.k === k ? null : { i: spot, k })} aria-label={`Swap ${h}`}>
                             <Portrait hero={h} size={18} />
                           </button>
                         ))}
@@ -151,13 +154,13 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                           <button
                             type="button"
                             aria-label="Add swap"
-                            onClick={() => setPick(pick?.i === i && pick.k === alts.length ? null : { i, k: alts.length })}
+                            onClick={() => setPick(pick?.i === spot && pick.k === alts.length ? null : { i: spot, k: alts.length })}
                             className="flex h-[18px] w-[18px] items-center justify-center rounded border border-dashed border-line text-[11px] leading-none text-faint hover:bg-muted"
                           >+</button>
                         )}
                       </span>
                     )}
-                    {pick?.i === i && (
+                    {pick?.i === spot && (
                       <LineupPicker
                         open
                         role={role}
@@ -166,12 +169,20 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                         heroes={core ? [core, ...alts] : []}
                         exclude={inComp.filter((h) => h !== core && !alts.includes(h))}
                         onClose={() => setPick(null)}
-                        onChange={(hs) => editComp((c) => {
-                          c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
-                          if (!hs.length) { if (i < c.heroes.length) { c.heroes.splice(i, 1); c.swaps.splice(i, 1); } return; }
-                          if (i < c.heroes.length) { c.heroes[i] = hs[0]; c.swaps[i] = hs.slice(1); }
-                          else { c.heroes.push(hs[0]); c.swaps.push(hs.slice(1)); }
-                        })}
+                        onChange={(hs) => {
+                          // The rest of the role moves up when a hero is taken out, so the empty spot is the last one filled.
+                          if (!hs.length) setPick({ i: SLOT_ROLES.findLastIndex((r, k) => r === slotRole && spots[k] >= 0), k: -1 });
+                          editComp((c) => {
+                            c.swaps = c.heroes.map((_, x) => c.swaps?.[x] ?? []);
+                            if (!hs.length) { if (i >= 0) { c.heroes.splice(i, 1); c.swaps.splice(i, 1); } }
+                            else if (i >= 0) { c.heroes[i] = hs[0]; c.swaps[i] = hs.slice(1); }
+                            else { c.heroes.push(hs[0]); c.swaps.push(hs.slice(1)); }
+                            // Kept in T D D S S order, so the list and the pickers show it the same way.
+                            const order = compSpots(c.heroes, roleOf).filter((x) => x >= 0);
+                            c.heroes = order.map((x) => c.heroes[x]);
+                            c.swaps = order.map((x) => c.swaps[x]);
+                          });
+                        }}
                         className="top-11 left-0"
                       />
                     )}
