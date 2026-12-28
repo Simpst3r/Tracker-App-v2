@@ -106,7 +106,7 @@ const SeriesList = memo(function SeriesList({ sel, editing, setPicked }: { sel: 
           for (const s of m.list) { const r = seriesScore(gamesOf(data, s.id)).res; if (r) { rec.n++; rec[r === "W" ? "w" : r === "L" ? "l" : "d"]++; } }
           return (
             <Fragment key={m.key}>
-              <SepDiv label={monthName(m.key)} right={`${fmtRec(rec)} series`} />
+              <SepDiv label={monthName(m.key)} right={rec.n ? `${fmtRec(rec)} series` : ""} />
               {m.list.map((s) => block(s, s.id))}
             </Fragment>
           );

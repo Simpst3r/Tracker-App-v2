@@ -116,6 +116,11 @@ export function Label({ children, className, title }: { children: ReactNode; cla
   return <span className={cx("text-[12px]", title ? "font-semibold text-fg" : "font-medium text-sub", className)}>{children}</span>;
 }
 
+/** Section heading, the same on every page: bright title, then how the list is sorted or cut, faint beside it. */
+export function SectionTitle({ title, order }: { title: string; order?: ReactNode }) {
+  return <span className="flex items-baseline gap-2"><Label title>{title}</Label>{order && <span className="text-[11px] text-faint">{order}</span>}</span>;
+}
+
 /** Opens a menu or picker as the mouse goes down, the way a native dropdown does, instead of on release.
  *  Keyboard "clicks" still work. A text box being typed in is left first, so it keeps what was typed. */
 export const onPress = (fn: () => void) => ({

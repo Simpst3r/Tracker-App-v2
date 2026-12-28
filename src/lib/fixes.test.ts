@@ -4,7 +4,7 @@ import { blankGame, changeMap } from "./entry";
 import { applyRenames, noteRename } from "./renames";
 import { generateSample } from "./sample";
 import { deriveResult, playedOt, scoreShort } from "./score";
-import { compSpots, defaultFilter, groupRec, newestFirst, rangeEnd, rangeStart, topCut, views, worthFlags } from "./stats";
+import { compMatches, compSpots, defaultFilter, enemyHeroes, groupRec, newestFirst, rangeEnd, rangeStart, topCut, triosOf, views, worthFlags } from "./stats";
 import type { Role, Series } from "./types";
 import { emptySlots } from "./workbook";
 
@@ -91,4 +91,20 @@ it("comp heroes stand in the spot of their role whatever order they were picked 
   const roles = new Map<string, Role>([["Ana", "S"], ["Mei", "D"], ["Sigma", "T"]]);
   expect(compSpots(["Ana"], roles)).toEqual([-1, -1, -1, 0, -1]);
   expect(compSpots(["Ana", "Mei", "Sigma"], roles)).toEqual([2, 1, -1, 0, -1]);
+});
+
+describe("two players on the same hero", () => {
+  const slots = (hs: string[][]) => hs.map((heroes, i) => ({ player: `P${i}`, heroes }));
+  const g = { ...blankGame("s", 1, slots([["Winston"], ["Tracer"], ["Tracer"], ["Ana"], ["Lúcio"]])), theirs: slots([["Orisa"], ["Ashe"], ["Mei", "Ashe"], ["Ana"], ["Kiriko"]]), result: "W" as const };
+  it("matches a comp only when each of its slots has its own start", () => {
+    expect(compMatches(["Winston", "Tracer", "Genji", "Ana", "Lúcio"], g)).toBe(false);
+    expect(compMatches(["Winston", "Tracer", "Tracer", "Ana", "Lúcio"], g)).toBe(true);
+    expect(compMatches(["Winston", "Genji", "Echo", "Ana", "Lúcio"], g, [[], ["Tracer"], ["Tracer"], [], []])).toBe(true);
+    const one = { ...g, ours: slots([["Winston"], ["Tracer"], ["Echo"], ["Ana"], ["Lúcio"]]) };
+    expect(compMatches(["Winston", "Tracer", "Tracer", "Ana", "Lúcio"], one)).toBe(false);
+  });
+  it("counts a shared hero once per map", () => {
+    expect(enemyHeroes(g).filter((h) => h === "Ashe")).toHaveLength(1);
+    expect(triosOf(["A", "A", "B", "C"])).toEqual(["A · B · C"]);
+  });
 });

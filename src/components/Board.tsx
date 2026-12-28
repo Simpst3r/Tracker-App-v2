@@ -4,7 +4,7 @@ import { byPct, enemyHeroes, fmtRec, groupRec, record, type Flag, type Rec, type
 import { ROLE_NAMES } from "../lib/defaults";
 import type { ModeDef, Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon, useArtOf } from "./art";
-import { cx, Empty, FitName, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneTile, useTone } from "./ui";
+import { cx, Empty, FitName, NOTHING, Pct, RecText, SectionTitle, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneTile, useTone } from "./ui";
 
 /** One map: name, win % and record on a tile outlined by result. Same tile on every page. */
 function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
@@ -117,18 +117,18 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
 }
 
 /** Label for an "against" section, with the map filter and a clear button. */
-export function AgainstHead({ title, map, onClear }: { title: string; map: string | null; onClear: () => void }) {
+export function AgainstHead({ title, order, map, onClear }: { title: string; order?: string; map: string | null; onClear: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (map) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [map]);
   return (
     <span ref={ref} className="flex h-6 shrink-0 scroll-mt-2 items-center gap-2 text-[12px] text-sub">
-      {title}
+      <SectionTitle title={title} order={order} />
       {map && (
         <button type="button" onClick={onClear} title="Show all maps" className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-muted px-2 text-[11px] font-medium text-fg2 hover:bg-card">
           on {map} <span aria-hidden="true" className="text-sub">✕</span>
         </button>
       )}
-      {!map && <span className="text-faint">· pick a map above to narrow</span>}
+      {!map && <span className="text-[11px] text-faint">{order ? "· " : ""}pick a map above to narrow</span>}
     </span>
   );
 }

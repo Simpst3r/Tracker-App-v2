@@ -4,7 +4,7 @@ import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { LineupPicker } from "../components/pickers";
-import { Button, Card, CardHead, cx, Empty, NOTHING, Input, onPress, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
+import { Button, Card, CardHead, cx, Empty, NOTHING, Input, onPress, PageHead, Pct, REC_COL, RecText, SectionTitle, SEL_ROW, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, compSpots, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
@@ -73,7 +73,7 @@ export function CompsPage() {
             </button>
             <TopGroup recs={named.map((e) => e.rec)}>{named.map((e) => <CompRow key={e.key} e={e} active={cur.key === e.key} onClick={() => pick(e.key)} />)}</TopGroup>
             {!named.length && <Empty className="h-16">No named comps yet</Empty>}
-            {other.length > 0 && <div className="mt-2 flex h-6 items-center px-1 text-[12px] font-medium text-sub">Other lineups · 2+ maps</div>}
+            {other.length > 0 && <div className="mt-2 flex h-6 items-center px-1"><SectionTitle title="Other lineups" order="2+ maps" /></div>}
             <TopGroup recs={other.map((e) => e.rec)}>{other.map((e) => <CompRow key={e.key} e={e} active={cur.key === e.key} onClick={() => pick(e.key)} />)}</TopGroup>
           </div>
         </Card>
@@ -100,7 +100,7 @@ function CompRow({ e, active, onClick }: { e: Entry; active: boolean; onClick: (
         <Pct rec={e.rec} />
       </span>
       <span className="flex items-center gap-2">
-        <span className="flex gap-1">{e.heroes.map((h) => <Portrait key={h} hero={h} size={22} />)}</span>
+        <span className="flex gap-1">{e.heroes.map((h, i) => <Portrait key={i} hero={h} size={22} />)}</span>
         <span className="flex-1"><WLBar rec={e.rec} /></span>
         <span className={REC_COL}><RecText rec={e.rec} className="text-[11px]" /></span>
       </span>
@@ -189,7 +189,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                   </span>
                 );
               })
-              : e.heroes.map((h) => <Portrait key={h} hero={h} size={36} />)}
+              : e.heroes.map((h, i) => <Portrait key={i} hero={h} size={36} />)}
           </div>}
           <div className="min-w-0">
             {e.compId
@@ -204,27 +204,27 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
       </div>
       <div ref={mainScroll} className="scroll-y flex min-h-0 flex-1 flex-col gap-5 pr-1.5 pb-4 pl-4">
         <div className="flex flex-col gap-2">
-          <span className="text-[12px] text-sub">By map · best first</span>
+          <SectionTitle title="By map" order="best first" />
           <ModeBoard vs={e.list} sel={onMap} onPick={setMap} />
         </div>
         <AgainstHead title="Against" map={onMap} onClear={() => setMap(null)} />
         <div className="-mt-3 grid grid-cols-2 gap-4">
-          <Groups title="Vs lineups" rows={lineups} />
-          <Groups title="Vs trios · 2+ maps" rows={trios} />
+          <Groups title="Vs lineups" order="best first" rows={lineups} />
+          <Groups title="Vs trios" order="best first · 2+ maps" rows={trios} />
         </div>
       </div>
     </>
   );
 }
 
-function Groups({ title, rows }: { title: string; rows: { heroes: string[]; rec: Rec }[] }) {
+function Groups({ title, order, rows }: { title: string; order: string; rows: { heroes: string[]; rec: Rec }[] }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <span className="text-[12px] text-sub">{title}</span>
+      <SectionTitle title={title} order={order} />
       <TopGroup recs={rows.map((r) => r.rec)}>
       {rows.length ? rows.map((r) => (
         <div key={r.heroes.join()} className="grid h-10 grid-cols-[minmax(0,1fr)_auto_64px] items-center gap-2 rounded-lg border border-line px-2.5">
-          <span className="flex gap-1">{r.heroes.map((h) => <Portrait key={h} hero={h} size={24} />)}</span>
+          <span className="flex gap-1">{r.heroes.map((h, i) => <Portrait key={i} hero={h} size={24} />)}</span>
           <RecText rec={r.rec} className="text-[12px]" />
           <Pct rec={r.rec} className="text-right" />
         </div>

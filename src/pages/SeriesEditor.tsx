@@ -473,7 +473,7 @@ function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => vo
           {data.comps.map((c) => (
             <button key={c.id} type="button" onClick={() => fill(c.heroes)} className="flex flex-col gap-1 rounded-md px-2 py-1.5 text-left hover:bg-muted">
               <span className="truncate text-[13px] font-medium">{c.name || "Unnamed comp"}</span>
-              <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={24} />)}</span>
+              <span className="flex gap-1">{c.heroes.map((h, i) => <Portrait key={i} hero={h} size={24} />)}</span>
             </button>
           ))}
         </div>
@@ -491,7 +491,6 @@ function Lineup({ side, g, editGame, box, cover, prev }: {
   const [picker, setPicker] = useState<number | null>(null);
   const slots: Slot[] = g[side];
   const canCopy = !!prev && picker === null && slots.every((s) => !s.heroes.length) && prev.theirs.some((s) => s.heroes.length);
-  const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
   // Bring the other box fully into view before the picker opens over it, so it never moves after appearing.
   const openPicker = (i: number) => {
@@ -553,7 +552,6 @@ function Lineup({ side, g, editGame, box, cover, prev }: {
                   role={role}
                   title={side === "ours" ? s.player || ROLE_NAMES[role] : ROLE_NAMES[role]}
                   heroes={s.heroes}
-                  exclude={taken.filter((h) => !s.heroes.includes(h))}
                   onChange={(hs) => setSlot(i, (x) => { x.heroes = hs; })}
                   onClose={() => setPicker(null)}
                   cover={cover}

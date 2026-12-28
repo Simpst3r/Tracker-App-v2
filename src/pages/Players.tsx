@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Portrait, RoleIcon } from "../components/art";
 import { AgainstHead, MatchupGrid, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
-import { Card, CardHead, cx, Empty, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
+import { Card, CardHead, cx, Empty, PageHead, Pct, REC_COL, RecText, SectionTitle, SEL_ROW, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, groupRec, playerHeroes, record, views } from "../lib/stats";
 import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
@@ -93,11 +93,11 @@ export function PlayersPage() {
           </div>
           <div ref={mainScroll} className="scroll-y flex min-h-0 flex-1 flex-col gap-5 pr-1.5 pb-4 pl-4">
             <div className="flex flex-col gap-2">
-              <span className="text-[12px] text-sub">By map · best first</span>
+              <SectionTitle title="By map" order="best first" />
               <ModeBoard vs={focus} sel={onMap} onPick={setMap} />
             </div>
             <div className="flex flex-col gap-2">
-              <AgainstHead title="Vs heroes · best first" map={onMap} onClear={() => setMap(null)} />
+              <AgainstHead title="Vs heroes" order="best first" map={onMap} onClear={() => setMap(null)} />
               <MatchupGrid vs={against} />
             </div>
           </div>

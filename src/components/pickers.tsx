@@ -15,16 +15,16 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 /** Hero selector. Opens on the box's role (tabs switch role or show All, grouped by role).
  *  Typing is optional: it searches every role, and Enter picks the first match. */
-export function HeroPicker({ open, onClose, onPick, role, onRemove, exclude = [], className }: {
-  open: boolean; onClose: () => void; onPick: (hero: string) => void; role?: Role | ""; onRemove?: () => void; exclude?: string[]; className?: string;
+export function HeroPicker({ open, onClose, onPick, role, onRemove, className }: {
+  open: boolean; onClose: () => void; onPick: (hero: string) => void; role?: Role | ""; onRemove?: () => void; className?: string;
 }) {
   const { cfg } = useStore();
   const [q, setQ] = useState("");
   const [r, setR] = useState<Role | "">(role ?? "");
   const list = useMemo(() => {
     const n = norm(q);
-    return cfg.heroes.filter((h) => (n ? true : !r || h.role === r) && !exclude.includes(h.name) && norm(h.name).includes(n));
-  }, [cfg.heroes, q, r, exclude]);
+    return cfg.heroes.filter((h) => (n ? true : !r || h.role === r) && norm(h.name).includes(n));
+  }, [cfg.heroes, q, r]);
   const groups = (["T", "D", "S"] as const).map((x) => ({ role: x, heroes: list.filter((h) => h.role === x) })).filter((g) => g.heroes.length);
   const close = () => { setQ(""); onClose(); };
   const pickHero = (h: string) => { onPick(h); close(); };

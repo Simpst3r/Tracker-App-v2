@@ -4,7 +4,7 @@ import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
 import { boardColumns, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup } from "../components/ui";
+import { Button, Card, cx, Empty, Nothing, NOTHING, PageHead, PanelHead, Pct, RecText, ResultChip, SectionTitle, Select, SidePanel, TagChip, TopGroup } from "../components/ui";
 import {
   applyFilter, byPct, byPctAsc, enemyHeroes, fmtRec, groupRec, lineupKey, newestFirst, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeEnd, rangeStart, today, trendStep, type TrendPoint,
   seriesPasses, seriesScore, type Rec, type View,
@@ -172,7 +172,7 @@ function Trend({ all }: { all: View[] }) {
       </div>
       </div>
       <div className="h-[130px] px-2 pb-2">
-        {!list.length ? <Empty className="h-full">No maps in this range</Empty> : (
+        {!list.length ? <Empty className="h-full">{NOTHING}</Empty> : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={points} margin={{ top: 8, right: 40, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--line-soft)" vertical={false} />
@@ -206,7 +206,7 @@ export function Section({ title, order, sub, children }: { title: string; /** Ho
   return (
     <div className="flex flex-col gap-2 border-t border-line py-2.5 pr-1.5 pl-4">
       <div className="flex h-5 items-center justify-between">
-        <span className="flex items-baseline gap-2"><Label title>{title}</Label>{order && <span className="text-[11px] text-faint">{order}</span>}</span>
+        <SectionTitle title={title} order={order} />
         {sub && <span className="text-[11px] text-faint">{sub}</span>}
       </div>
       {children}
@@ -326,7 +326,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           <TopGroup recs={comps.map((c) => c.rec)}>
           {comps.length ? comps.map((c) => (
             <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_64px] items-center gap-2">
-              <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
+              <span className="flex gap-1">{c.heroes.map((h, i) => <Portrait key={i} hero={h} size={26} />)}</span>
               <RecText rec={c.rec} className="text-[12px]" />
               <Pct rec={c.rec} className="text-right" />
             </div>

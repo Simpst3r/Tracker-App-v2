@@ -143,8 +143,9 @@ export function playerHeroes(g: Game, player: string): string[] {
   return s ? allHeroes(s) : [];
 }
 
+/** Every three different heroes of a lineup; one that two players share counts once. */
 export function triosOf(heroes: string[]): string[] {
-  const h = [...heroes].sort();
+  const h = [...new Set(heroes)].sort();
   const out: string[] = [];
   for (let i = 0; i < h.length; i++)
     for (let j = i + 1; j < h.length; j++)
@@ -153,19 +154,21 @@ export function triosOf(heroes: string[]): string[] {
 }
 
 /** A comp matches a map when every comp slot was filled at the start, by its hero or one of that slot's swaps
- *  (each starting hero counts for one slot only). */
+ *  Each start fills one slot, so a hero counts twice only when two players started on it. */
 export function compMatches(comp: string[], g: Game, swaps: string[][] = []): boolean {
   if (!comp.length) return false;
   const start = ourStart(g);
   const options = comp.map((h, i) => [h, ...(swaps[i] ?? [])].filter((x) => start.includes(x)));
-  const used = new Set<string>();
+  const left = new Map<string, number>();
+  for (const h of start) left.set(h, (left.get(h) ?? 0) + 1);
   const fit = (i: number): boolean => {
     if (i === options.length) return true;
     for (const h of options[i]) {
-      if (used.has(h)) continue;
-      used.add(h);
+      const n = left.get(h)!;
+      if (!n) continue;
+      left.set(h, n - 1);
       if (fit(i + 1)) return true;
-      used.delete(h);
+      left.set(h, n);
     }
     return false;
   };
