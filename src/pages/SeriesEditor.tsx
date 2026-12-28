@@ -403,23 +403,16 @@ function ScoreEntry({ g, scoring, hybrid, points, edit }: { g: Game; scoring: Sc
           ))}
         </div>
       </div>
+      {/* One row for how far they got: % of A before the payload moves on Hybrid, meters past the last point, or the time left once C is taken. */}
       <div className="flex items-center gap-2">
-        {hybrid && !a.caps ? (
-          <>
-            {/* No payload before A on Hybrid: how much of A was captured decides it. */}
-            <span className="w-[64px] shrink-0 text-[12px] text-sub">A taken</span>
-            <Input type="number" min="0" max="99" step="1" value={a.pct ?? ""} placeholder="% of A" onChange={(e) => set((x) => { const n = numOrNull(e.target.value); x.pct = n === null ? null : Math.max(0, Math.min(99, Math.round(n))); x.meters = null; })} className="h-[30px]" />
-          </>
+        <span className="w-[64px] shrink-0 text-[12px] text-sub">{a.caps >= 3 ? "Time left" : hybrid && !a.caps ? "A taken" : "Meters"}</span>
+        {a.caps >= 3 ? (
+          <Input key="time" value={a.time} placeholder="0:00" onChange={(e) => set((x) => (x.time = e.target.value.replace(/[^\d:]/g, "")))} className="h-[30px]" />
+        ) : hybrid && !a.caps ? (
+          <Input key="pct" type="number" min="0" max="99" step="1" value={a.pct ?? ""} placeholder="% of A" onChange={(e) => set((x) => { const n = numOrNull(e.target.value); x.pct = n === null ? null : Math.max(0, Math.min(99, Math.round(n))); x.meters = null; })} className="h-[30px]" />
         ) : (
-          <>
-            <span className="w-[64px] shrink-0 text-[12px] text-sub">Meters</span>
-            <Input type="number" min="0" step="0.1" disabled={a.caps >= 3} value={a.meters ?? ""} placeholder={a.caps >= 3 ? "–" : a.caps ? `past ${"ABC"[a.caps - 1]}` : "from start"} onChange={(e) => set((x) => (x.meters = numOrNull(e.target.value)))} className="h-[30px]" />
-          </>
+          <Input key="m" type="number" min="0" step="0.1" value={a.meters ?? ""} placeholder={a.caps ? `past ${"ABC"[a.caps - 1]}` : "from start"} onChange={(e) => set((x) => (x.meters = numOrNull(e.target.value)))} className="h-[30px]" />
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="w-[64px] shrink-0 text-[12px] text-sub">Time left</span>
-        <Input value={a.time} disabled={a.caps < 3} placeholder={a.caps < 3 ? "–" : "0:00"} onChange={(e) => set((x) => (x.time = e.target.value.replace(/[^\d:]/g, "")))} className="h-[30px]" />
       </div>
     </div>
   );
