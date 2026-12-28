@@ -55,10 +55,10 @@ function Panel() {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-center bg-black/40 pt-[14vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div role="dialog" aria-label="Search" className="popover flex h-fit max-h-[440px] w-[520px] flex-col overflow-hidden rounded-[10px] border border-line bg-card shadow-[0_8px_30px_rgba(0,0,0,.3)]">
-        <label className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4">
-          <SearchIcon size={16} className="shrink-0 text-sub" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-label="Search" className="popover flex h-[min(560px,100%)] w-[760px] flex-col overflow-hidden rounded-xl border border-[color:var(--sel)] bg-card shadow-[0_24px_80px_rgba(0,0,0,.55)]">
+        <label className="flex h-16 shrink-0 items-center gap-3.5 border-b border-line px-5">
+          <SearchIcon size={22} className="shrink-0 text-sub" />
           <input
             autoFocus
             value={q}
@@ -71,11 +71,11 @@ function Panel() {
               else if (e.key === "Enter") { e.preventDefault(); go(found[at]); }
               else if (e.key === "Escape") { e.stopPropagation(); close(); }
             }}
-            className="h-full min-w-0 flex-1 bg-transparent text-[14px] !outline-none placeholder:text-faint"
+            className="h-full min-w-0 flex-1 bg-transparent text-[18px] !outline-none placeholder:text-faint"
           />
           <Kbd>Esc</Kbd>
         </label>
-        {q.trim() && (
+        {q.trim() ? (
           <div ref={list} className="scroll-fit min-h-0 p-2">
             {found.map((x, i) => (
               <button
@@ -84,14 +84,19 @@ function Panel() {
                 data-on={i === at}
                 onMouseMove={() => setAt(i)}
                 onClick={() => go(x)}
-                className={cx("flex h-10 w-full items-center gap-3 rounded-md px-2.5 text-left", i === at && "bg-muted")}
+                className={cx("flex h-12 w-full items-center gap-3.5 rounded-lg px-3 text-left text-[14px]", i === at && "bg-muted")}
               >
-                <span className="flex w-6 shrink-0 justify-center"><Icon x={x} /></span>
+                <span className="flex w-8 shrink-0 justify-center"><Icon x={x} /></span>
                 <span className="min-w-0 flex-1 truncate font-medium">{x.label}</span>
-                <span className="shrink-0 text-[12px] text-sub">{x.sub}</span>
+                <span className="shrink-0 text-[13px] text-sub">{x.sub}</span>
               </button>
             ))}
             {!found.length && <div className="flex h-10 items-center justify-center text-[13px] text-faint">Nothing found</div>}
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-sub">
+            <span>Start typing to jump anywhere</span>
+            <span className="flex items-center gap-1.5 text-faint"><Kbd>↑</Kbd><Kbd>↓</Kbd> move · <Kbd>Enter</Kbd> open</span>
           </div>
         )}
       </div>
@@ -103,7 +108,7 @@ function Panel() {
 function Icon({ x }: { x: Found }): ReactNode {
   const def = useMapDef(x.kind === "map" ? x.id : "");
   if (x.kind === "map") return def ? <ModeIcon mode={def.mode} size={20} /> : <LayoutGrid size={16} className="text-sub" />;
-  if (x.hero) return <Portrait hero={x.hero} size={24} />;
+  if (x.hero) return <Portrait hero={x.hero} size={30} />;
   if (x.kind === "player") return x.role ? <RoleIcon role={x.role} /> : <User size={16} className="text-sub" />;
   if (x.kind === "comp") return <Users size={16} className="text-sub" />;
   if (x.kind === "partner" || x.kind === "team") return <Phone size={16} className="text-sub" />;

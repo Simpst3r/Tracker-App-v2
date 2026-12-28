@@ -142,12 +142,6 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
       </nav>
 
       <div className="mt-auto flex flex-col gap-2">
-        {data && (
-          <button type="button" onClick={openSearch} title={open ? "Ctrl+K" : "Search · Ctrl+K"} className="flex h-9 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] text-sub hover:bg-muted hover:text-fg">
-            <Search size={18} className="shrink-0" />
-            <span className={fade}>Search</span>
-          </button>
-        )}
         <div
           title={save.kind === "error" ? save.message : save.backupAt ? `Backup ${ago(save.backupAt)}` : "Backups are made once a day"}
           className={cx("flex h-7 items-center gap-2 overflow-hidden pl-4 text-[11px]", save.kind === "error" ? "text-bad" : "text-sub")}
@@ -155,6 +149,12 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           <span className={cx("h-2 w-2 shrink-0 rounded-full", save.kind === "error" ? "bg-bad" : save.kind === "saving" || save.kind === "pending" ? "bg-mid" : "bg-good")} />
           <span className={fade}>{saveText}</span>
         </div>
+        {data && (
+          <button type="button" onClick={openSearch} title={open ? "Ctrl+K" : "Search · Ctrl+K"} className="flex h-9 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] text-sub hover:bg-muted hover:text-fg">
+            <Search size={18} className="shrink-0" />
+            <span className={fade}>Search</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setCfg((c) => ({ ...c, sidebarOpen: !c.sidebarOpen }))}

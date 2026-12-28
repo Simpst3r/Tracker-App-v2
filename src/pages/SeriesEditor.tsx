@@ -1,11 +1,11 @@
-import { Ban, CalendarDays, Copy as CopyIcon, Pencil, Plus, Trash2, Wand2, X } from "lucide-react";
+import { Ban, CalendarDays, Copy as CopyIcon, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
-import { ComboInput, DatePicker, fmtDate, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
+import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
 import { ROLE_NAMES } from "../lib/defaults";
-import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TagChip, TINT } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
-import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf, missingOf, replayCode, untouched } from "../lib/entry";
+import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf, missingOf, untouched } from "../lib/entry";
 import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
 import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -25,13 +25,10 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   const [naming, setNaming] = useState(false);
   const [newTour, setNewTour] = useState<string | null>(null);
 
-  // Type, date and opponent fold into the header once a map is picked, so the whole map fits on screen.
-  const [fields, setFields] = useState(() => !s?.opponent || (s.type === "Match" && !s.tournament));
   const [flash, setFlash] = useState({ id: "", n: 0 });
   const [ask, setAsk] = useState(false);
-  const [pasted, setPasted] = useState(0);
 
-  useEffect(() => { setTab(0); setFields(!s?.opponent || (s.type === "Match" && !s.tournament)); setAsk(false); }, [seriesId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setTab(0); setAsk(false); }, [seriesId]);
   useEffect(() => { if (tab >= games.length && games.length) setTab(games.length - 1); }, [games.length, tab]);
 
   const g = games[Math.min(tab, games.length - 1)];
@@ -58,10 +55,8 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     });
     setTab(games.length);
   };
-  const foldFields = () => { if (s?.opponent && (s.type !== "Match" || s.tournament)) setFields(false); };
   const saveMap = () => {
     if (g?.result) setFlash({ id: g.id, n: flash.n + 1 });
-    foldFields();
     if (tab < games.length - 1) setTab(tab + 1); else addMap();
   };
   /** The blank map that Save opened after the last one is dropped, so it never shows up in the log. */
@@ -92,23 +87,6 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     return () => window.removeEventListener("keydown", h);
   });
 
-  // Ctrl+V anywhere in the editor puts a replay code on this map. Text boxes keep their own paste, except score boxes.
-  useEffect(() => {
-    const h = (e: ClipboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (document.querySelector(".popover") || (t.closest?.("input, textarea, select") && !t.closest("[data-score]"))) return;
-      const code = replayCode(e.clipboardData?.getData("text") ?? "");
-      if (!code || !g) return;
-      e.preventDefault();
-      if (g.replay === code) return;
-      const put = (d: TeamData) => { const x = d.games.find((y) => y.id === g.id); if (x) x.replay = code; };
-      if (g.replay) remove(`Replaced ${g.map || "map"}'s replay code`, put); else update(put);
-      setPasted((n) => n + 1);
-    };
-    window.addEventListener("paste", h);
-    return () => window.removeEventListener("paste", h);
-  });
-
   if (!s) return null;
   const score = seriesScore(games);
   const played = score.w + score.l + score.d;
@@ -121,13 +99,8 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHead
-        title={
-          <span className="flex items-center gap-1.5">
-            <h2 className="m-0 truncate text-[16px] leading-tight font-semibold">{s.type} vs {s.opponent || "…"}</h2>
-            <Button size="icon-sm" variant="ghost" className="!h-6 !w-6" aria-pressed={fields} title={fields ? "Hide type, date and opponent" : "Edit type, date and opponent"} onClick={() => setFields(!fields)}><Pencil size={13} /></Button>
-          </span>
-        }
-        sub={<>{!fields && <><span className="shrink-0">{fmtDate(s.date)}</span>{isMatch && s.tournament && <TagChip name={s.tournament} />}</>}<span>{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</span>{s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}</>}
+        title={`${s.type} vs ${s.opponent || "…"}`}
+        sub={<><span>{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</span>{s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}</>}
         onClose={onClose}
         right={
           <>
@@ -140,7 +113,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
       <div className="scroll-y min-h-0 flex-1 py-3 pr-1.5 pl-4">
         <div className="flex flex-col gap-3">
           {/* Series fields */}
-          {fields && <div className="grid grid-cols-[136px_132px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
+          <div className="grid grid-cols-[136px_132px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
             <div className="flex flex-col gap-1.5">
               <Label>Type</Label>
               <Seg
@@ -200,7 +173,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                 )}
               </div>
             )}
-          </div>}
+          </div>
 
           {/* Map tabs */}
           <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(games.length + 1, 7)}, minmax(0, 1fr))` }}>
@@ -218,7 +191,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
             <div className="flex flex-col gap-3 rounded-[10px] border border-line px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } foldFields(); })} />
+                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
                   <FillCompSlot g={g} editGame={editGame} />
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -229,7 +202,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                 </div>
               </div>
 
-              {g.map && <div data-score><ScoreEntry g={g} scoring={scoring} hybrid={capFirst(mode)} points={mapDef?.points ?? []} edit={editScore} /></div>}
+              {g.map && <ScoreEntry g={g} scoring={scoring} hybrid={capFirst(mode)} points={mapDef?.points ?? []} edit={editScore} />}
 
               <div className="grid grid-cols-2 gap-4">
                 <Lineup side="ours" g={g} editGame={editGame} box={usBox} cover={themBox} />
@@ -241,7 +214,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                   <BanSlot label="Us" hero={g.ourBan} onPick={(h) => editGame((x) => (x.ourBan = h))} />
                   <BanSlot label="Them" hero={g.theirBan} onPick={(h) => editGame((x) => (x.theirBan = h))} />
                 </div>
-                <div key={pasted} className={cx("w-[122px] shrink-0 rounded-md", pasted > 0 && "saved")} style={{ "--flash": "var(--match)" } as CSSProperties}>
+                <div className="w-[122px] shrink-0">
                   <InputCopy value={g.replay} placeholder="Replay code" onChange={(v) => editGame((x) => (x.replay = v.toUpperCase().trim()))} inputClassName={g.replay ? "font-mono" : ""} title="Copy replay code" />
                 </div>
                 <ReviewFlag g={g} inline />

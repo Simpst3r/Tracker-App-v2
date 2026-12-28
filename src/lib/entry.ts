@@ -82,6 +82,3 @@ export function missingOf(g: Game): string[] {
   else if (!g.theirBan) out.push("their ban");
   return out;
 }
-
-/** A replay code is 6 letters and digits. Returns it in capitals, or "" for any other text. */
-export const replayCode = (text: string) => (/^[a-z0-9]{6}$/i.test(text.trim()) ? text.trim().toUpperCase() : "");

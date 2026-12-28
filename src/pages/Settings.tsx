@@ -170,7 +170,6 @@ function General() {
           <span>Ctrl + N</span><span className="text-sub">New scrim</span>
           <span>Ctrl + M</span><span className="text-sub">New match</span>
           <span>Ctrl + K</span><span className="text-sub">Search maps, heroes, players, teams, comps and replay codes</span>
-          <span>Ctrl + V</span><span className="text-sub">Paste a replay code onto the map you are editing</span>
           <span>Ctrl + 1–8</span><span className="text-sub">Go to a page (sidebar order)</span>
           <span>W / L / D</span><span className="text-sub">Set map result</span>
           <span>Enter</span><span className="text-sub">Save map, go to next</span>

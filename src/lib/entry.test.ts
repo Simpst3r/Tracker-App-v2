@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultConfig } from "./defaults";
-import { blankGame, missingOf, replayCode, untouched } from "./entry";
+import { blankGame, missingOf, untouched } from "./entry";
 import { generateSample } from "./sample";
 import { find, searchItems } from "./search";
 import { fromWorkbook, toWorkbook } from "./workbook";
@@ -17,10 +17,6 @@ describe("map entry", () => {
     expect(missingOf(g)).toEqual(["their lineup", "their ban"]);
     Object.assign(g, { theirs: slots(5), theirBan: "Mei" });
     expect(missingOf(g)).toEqual([]);
-  });
-  it("only takes text that looks like a replay code", () => {
-    expect(replayCode(" jnk4vk\n")).toBe("JNK4VK");
-    for (const t of ["", "ABC12", "ABCDEFG", "AB 12C", "1:20.5"]) expect(replayCode(t)).toBe("");
   });
 });
 
