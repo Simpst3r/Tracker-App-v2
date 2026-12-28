@@ -41,6 +41,7 @@ export function PlayersPage() {
           >
             <RoleIcon role={p.role} />
             <span className="truncate">{p.name}</span>
+            {cfg.playerPct && <Pct rec={record(all.filter((v) => playerHeroes(v.g, p.name).length > 0))} />}
           </button>
         ))}
         {!roster.length && <Empty>Add players in Settings → Team</Empty>}

@@ -50,6 +50,9 @@ export function openSeries(id: string, edit = false) {
   goTo("log");
 }
 
+export const SEARCH = "search.open";
+export const openSearch = () => { commitTyping(); setPageState(SEARCH, true); };
+
 /** Esc closes the open item, up/down moves through the list. Off while typing or while a menu is open. */
 export function useListKeys({ ids, sel, onSelect, onEsc, arrows = true }: {
   ids: string[]; sel: string | null; onSelect: (id: string) => void; onEsc: () => void; arrows?: boolean;

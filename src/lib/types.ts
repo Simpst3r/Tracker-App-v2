@@ -69,6 +69,8 @@ export interface Config {
   sidebarOpen: boolean;
   /** Show each map's art behind its tiles (match log, boards). */
   mapArtTiles: boolean;
+  /** Show each player's win % on the player tabs in Heroes. */
+  playerPct: boolean;
 }
 
 /* ---------- Team data (one .xlsx per team) ---------- */
@@ -179,6 +181,8 @@ export interface TeamData {
   /** Hand-set abbreviations for the collapsed sidebar; empty = made from the names. */
   shortName?: string;
   shortEvent?: string;
+  /** Tints the sidebar badge and Dashboard button; empty = the default look. */
+  color?: string;
   players: Player[];
   series: Series[];
   games: Game[];

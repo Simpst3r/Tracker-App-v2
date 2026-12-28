@@ -1,16 +1,18 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { MapBanner, Portrait, RoleIcon } from "../components/art";
+import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
 import { boardColumns, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
 import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup, topCut, TOP_TEXT, toneText, useTone } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
-  type Rec, type View,
+  seriesPasses, seriesScore, type Rec, type View,
 } from "../lib/stats";
 import { openSeries, useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
+import { gamesOf } from "../lib/entry";
+import type { Series, SeriesType } from "../lib/types";
 
 export function MapsPage() {
   const { data, cfg, filter } = useTeam();
@@ -29,6 +31,13 @@ export function MapsPage() {
   const overall = record(vs);
   const scrims = record(vs.filter((v) => v.s.type === "Scrim"));
   const matches = record(vs.filter((v) => v.s.type === "Match"));
+  /** The newest finished series in view, newest first. */
+  const lastSeries = (type: SeriesType) => data.series
+    .filter((s) => s.type === type && !s.live && seriesPasses(s, filter, cfg))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((s) => ({ s, sc: seriesScore(gamesOf(data, s.id)) }))
+    .filter((x) => x.sc.res)
+    .slice(0, 6);
   useListKeys({ ids: boardColumns(vs, cfg.modes).flatMap((c) => c.tiles.map((t) => t.map)), sel, onSelect: setSel, onEsc: () => setSel(null) });
 
   return (
@@ -41,10 +50,10 @@ export function MapsPage() {
           <div className="flex flex-col gap-4 pb-2">
             <Trend all={vs} />
             <Card>
-              <div className="flex h-[44px] items-center gap-6 border-b border-line px-4 text-[13px]">
-                <span className="flex items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
-                {scrims.n > 0 && <span className="flex items-center gap-2 text-sub">Scrims <Pct rec={scrims} /><RecText rec={scrims} /></span>}
-                {matches.n > 0 && <span className="flex items-center gap-2 text-sub">Matches <Pct rec={matches} /><RecText rec={matches} /></span>}
+              <div className="flex h-[44px] items-center gap-5 border-b border-line px-4 text-[13px]">
+                <span className="flex shrink-0 items-center gap-2"><span className="font-semibold">Overall</span><Pct rec={overall} /><RecText rec={overall} /></span>
+                {scrims.n > 0 && <TypeRecord label="Scrims" rec={scrims} series={lastSeries("Scrim")} />}
+                {matches.n > 0 && <TypeRecord label="Matches" rec={matches} series={lastSeries("Match")} />}
               </div>
               <div className="p-3"><ModeBoard vs={vs} sel={sel} onPick={setSel} flagsOf={flagsOf} /></div>
             </Card>
@@ -55,6 +64,32 @@ export function MapsPage() {
         </SidePanel>
       </div>
     </>
+  );
+}
+
+type Scored = { s: Series; sc: ReturnType<typeof seriesScore> };
+/** Scrims or Matches: win % and record of the maps, then the score of the last series (never single maps), newest on the right. */
+function TypeRecord({ label, rec, series }: { label: string; rec: Rec; series: Scored[] }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2 text-sub">
+      <span className="shrink-0">{label}</span><Pct rec={rec} /><RecText rec={rec} />
+      {/* Only whole boxes show: the oldest wrap out of sight when there is less room. */}
+      {series.length > 0 && (
+        <span className="ml-1 flex h-[22px] min-w-0 flex-1 flex-row-reverse flex-wrap justify-end gap-x-1 gap-y-4 overflow-hidden">
+          {series.map(({ s, sc }) => (
+            <button
+              key={s.id}
+              type="button"
+              title={`${s.opponent || "No opponent"} · ${fmtDate(s.date)} · series ${{ W: "won", L: "lost", D: "drawn" }[sc.res || "D"]}`}
+              onClick={() => openSeries(s.id)}
+              className={cx("lift press flex h-[22px] shrink-0 items-center rounded-md border px-1.5 text-[11px] font-semibold", sc.res === "W" ? "border-good-line bg-good-bg text-good" : sc.res === "L" ? "border-bad-line bg-bad-bg text-bad" : "border-line bg-muted text-fg2")}
+            >
+              {sc.w}–{sc.l}{sc.d ? `–${sc.d}` : ""}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -164,7 +199,7 @@ function Trend({ all }: { all: View[] }) {
   );
 }
 
-function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+export function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2 border-t border-line py-2.5 pr-1.5 pl-4">
       <div className="flex h-5 items-center justify-between">
@@ -303,16 +338,16 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
 }
 
 /** The games behind this panel's numbers, newest first. A click opens the series in the log. */
-function SeriesList({ vs }: { vs: View[] }) {
+export function SeriesList({ vs, maps }: { vs: View[]; maps?: boolean }) {
   const [all, setAll] = useState(false);
   const list = [...vs].reverse();
   return (
     <Section title="Series" sub={`${list.length} played`}>
       <div className="-mx-2 flex flex-col">
         {(all ? list : list.slice(0, 6)).map((v) => (
-          <button key={v.g.id} type="button" title="Open in the log" onClick={() => openSeries(v.s.id)} className="grid h-9 grid-cols-[52px_110px_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 text-left hover:bg-muted">
+          <button key={v.g.id} type="button" title="Open in the log" onClick={() => openSeries(v.s.id)} className="grid h-9 grid-cols-[52px_120px_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 text-left hover:bg-muted">
             <span className="text-fg2">{fmtDate(v.date, false)}</span>
-            <span className="flex"><TagChip name={v.s.type === "Match" ? v.s.tournament || "Match" : "Scrim"} /></span>
+            {maps ? <MapTag map={v.g.map} /> : <span className="flex"><TagChip name={v.s.type === "Match" ? v.s.tournament || "Match" : "Scrim"} /></span>}
             <span className="truncate font-medium">{v.s.opponent || "–"}</span>
             <ResultChip res={v.g.result} text={v.g.result ? { W: "Win", L: "Loss", D: "Draw" }[v.g.result] : "–"} />
           </button>

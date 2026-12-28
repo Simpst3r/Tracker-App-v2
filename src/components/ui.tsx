@@ -22,7 +22,7 @@ export function Button({ variant = "outline", size = "md", className, type = "bu
     <button
       type={type}
       className={withOwn(cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors select-none shrink-0",
+        "inline-flex items-center justify-center gap-1.5 rounded-md press font-medium whitespace-nowrap select-none shrink-0",
         size === "md" && "h-[34px] px-3.5 text-[13px]",
         size === "sm" && "h-[28px] px-2.5 text-[12px]",
         size === "icon" && "h-[34px] w-[34px]",

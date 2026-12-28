@@ -64,3 +64,24 @@ export function deleteGame(d: TeamData, gameId: string) {
   d.reviews = d.reviews.filter((r) => r.gameId !== gameId);
   gamesOf(d, g.seriesId).forEach((x, i) => (x.order = i + 1));
 }
+
+/** Nothing entered yet: the next map that Save opens. Our carried-over lineup doesn't count. */
+export const untouched = (g: Game) =>
+  !g.map && !g.result && !g.points.length && !g.ourBan && !g.theirBan && !g.replay && !g.theirs.some((s) => s.heroes.length);
+
+/** What a map still needs, in plain words. */
+export function missingOf(g: Game): string[] {
+  const starts = (l: Slot[]) => l.filter((s) => s.heroes[0]).length;
+  const out: string[] = [];
+  if (!g.map) out.push("map");
+  if (!g.result) out.push("result");
+  if (starts(g.ours) < 5) out.push("our lineup");
+  if (starts(g.theirs) < 5) out.push("their lineup");
+  if (!g.ourBan && !g.theirBan) out.push("bans");
+  else if (!g.ourBan) out.push("our ban");
+  else if (!g.theirBan) out.push("their ban");
+  return out;
+}
+
+/** A replay code is 6 letters and digits. Returns it in capitals, or "" for any other text. */
+export const replayCode = (text: string) => (/^[a-z0-9]{6}$/i.test(text.trim()) ? text.trim().toUpperCase() : "");

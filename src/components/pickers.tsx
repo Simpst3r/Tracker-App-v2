@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useMemo, useState, type FocusEventHandler, type ReactNode, type RefObject } from "react";
 import { useStore } from "../lib/store";
+import { fmtRec, groupRec, views, type Rec } from "../lib/stats";
 import type { Role } from "../lib/types";
-import { ROLE_NAMES } from "../lib/defaults";
+import { ROLE_NAMES, shortMap } from "../lib/defaults";
 import { MapBanner, MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Input, Popover } from "./ui";
+import { cx, Input, Pct, Popover } from "./ui";
 
 /** Every hero and map picker is the same size whatever tab is open, so nothing jumps when switching. */
 export const PICKER_W = "w-[400px]";
@@ -147,8 +148,10 @@ export function LineupPicker({ open, onClose, role, title, heroes, onChange, exc
 
 /** Map search, grouped by mode, in-pool maps only. */
 export function MapPicker({ value, onPick, autoOpen = false }: { value: string; onPick: (m: string) => void; autoOpen?: boolean }) {
-  const { cfg } = useStore();
+  const { cfg, data } = useStore();
   const [open, setOpen] = useState(autoOpen);
+  // Our record on each map, all time, to help choose the next one.
+  const recs = useMemo(() => (open && data ? groupRec(views(data, cfg), (v) => v.g.map) : new Map<string, Rec>()), [open, data, cfg]);
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("");
   const groups = useMemo(() => {
@@ -209,10 +212,16 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
                     type="button"
                     title={m.inPool ? m.name : `${m.name} · not in map pool`}
                     onClick={() => pick(m.name)}
-                    className={cx("rounded-md", !m.inPool && "opacity-40 grayscale hover:opacity-80", (m.name === value || (q && m.name === first)) && "ring-2 ring-[color:var(--match)]")}
+                    className={cx("rounded-md", recs.get(m.name) && "rated", !m.inPool && "opacity-40 grayscale hover:opacity-80", (m.name === value || (q && m.name === first)) && "ring-2 ring-[color:var(--match)]")}
                   >
-                    <MapBanner map={m.name} className="flex h-[46px] items-end rounded-md px-2 pb-1.5 hover:opacity-90">
-                      <span className="truncate text-[12px] font-semibold text-white">{m.name}</span>
+                    <MapBanner map={m.name} className="flex h-[46px] items-end gap-1.5 rounded-md px-2 pb-1.5 hover:opacity-90">
+                      <span className="min-w-0 flex-1 truncate text-left text-[12px] font-semibold text-white">{recs.get(m.name) ? shortMap(m.name, m) : m.name}</span>
+                      {recs.get(m.name) && (
+                        <span className="on-art flex shrink-0 flex-col items-end leading-[13px]">
+                          <Pct rec={recs.get(m.name)!} className="text-[12px]" />
+                          <span className="text-[10px]">{fmtRec(recs.get(m.name)!)}</span>
+                        </span>
+                      )}
                     </MapBanner>
                   </button>
                 ))}

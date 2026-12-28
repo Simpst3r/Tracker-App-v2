@@ -17,7 +17,7 @@ function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; 
       onClick={onClick}
       style={art.style}
       title={flags.length ? `${map} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : map}
-      className={cx("flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
+      className={cx("lift press flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
     >
       <span className="flex items-center gap-2">
         <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{map}</span>

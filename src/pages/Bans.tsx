@@ -1,38 +1,87 @@
 import { Ban } from "lucide-react";
 import { useMemo } from "react";
-import { HeroCell, RoleIcon } from "../components/art";
+import { HeroCell, MapTag, Portrait, RoleIcon } from "../components/art";
 import { ROLE_NAMES } from "../lib/defaults";
 import type { Role } from "../lib/types";
 import { FilterBar } from "../components/FilterBar";
-import { Card, NOTHING, CardHead, cx, PageHead, Pct, RecText, TopGroup, useTone } from "../components/ui";
+import { Card, NOTHING, CardHead, cx, Nothing, PageHead, PanelHead, Pct, RecText, SidePanel, TopGroup, useTone } from "../components/ui";
 import { Fragment } from "react";
-import { applyFilter, byPct, byPctAsc, groupRec, views, type Rec } from "../lib/stats";
-import { useKeepScroll } from "../lib/pageState";
+import { applyFilter, byPct, byPctAsc, groupRec, record, views, type Rec, type View } from "../lib/stats";
+import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
+import { Section, SeriesList } from "./Maps";
 
 export function BansPage() {
   const { data, cfg, filter } = useTeam();
   const vs = useMemo(() => applyFilter(views(data, cfg), filter, cfg), [data, cfg, filter]);
   const ours = [...groupRec(vs, (v) => v.g.ourBan || null).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPct);
   const theirs = [...groupRec(vs, (v) => v.g.theirBan || null).entries()].map(([hero, rec]) => ({ hero, rec })).sort(byPctAsc);
+  const [sel, setSel] = usePageState<string | null>("bans.sel", null);
+  const pick = (k: string) => setSel(sel === k ? null : k);
+  const [side, hero] = sel ? [sel.slice(0, sel.indexOf(":")) as Side, sel.slice(sel.indexOf(":") + 1)] : ["us" as Side, ""];
+  const picked = sel ? vs.filter((v) => (side === "us" ? v.g.ourBan : v.g.theirBan) === hero) : [];
+  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
+  const usGroups = byRole(ours, roleOf), themGroups = byRole(theirs, roleOf);
+  const ids = [["us", usGroups], ["them", themGroups]].flatMap(([k, gs]) => (gs as Group[]).flatMap((g) => g.rows.map((r) => `${k}:${r.hero}`)));
+  useListKeys({ ids, sel, onSelect: setSel, onEsc: () => setSel(null) });
   return (
     <>
       <PageHead title="Bans" />
       <FilterBar />
-      <div className="grid min-h-0 flex-1 grid-cols-2 items-start gap-4">
-        <BanTable side="us" sub="Best win % first" rows={ours} />
-        <BanTable side="them" sub="Worst win % first" rows={theirs} />
+      <div className="flex min-h-0 flex-1">
+        <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] items-start gap-4">
+          <BanTable side="us" sub="Best win % first" groups={usGroups} sel={sel} onPick={pick} />
+          <BanTable side="them" sub="Worst win % first" groups={themGroups} sel={sel} onPick={pick} />
+        </div>
+        <SidePanel open={!!sel} width={440}>
+          {sel && <BanPanel key={sel} side={side} hero={hero} vs={picked} onClose={() => setSel(null)} />}
+        </SidePanel>
       </div>
     </>
   );
 }
 
-function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows: { hero: string; rec: Rec }[] }) {
+type Side = "us" | "them";
+type Row = { hero: string; rec: Rec };
+type Group = { role: Role | ""; rows: Row[] };
+const byRole = (rows: Row[], roleOf: Map<string, Role>): Group[] =>
+  (["T", "D", "S", ""] as (Role | "")[]).map((role) => ({ role, rows: rows.filter((r) => (roleOf.get(r.hero) ?? "") === role) })).filter((g) => g.rows.length);
+
+/** One hero's bans by one side: our record on each map with it banned, and the series behind it. */
+function BanPanel({ side, hero, vs, onClose }: { side: Side; hero: string; vs: View[]; onClose: () => void }) {
+  const maps = [...groupRec(vs, (v) => v.g.map).entries()].map(([map, rec]) => ({ map, rec })).sort(byPct);
+  const rec = record(vs);
+  return (
+    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className={side === "us" ? "bg-us-bg" : "bg-them-bg"}>
+        <PanelHead
+          title={<span className="flex items-center gap-2.5"><Portrait hero={hero} size={38} /><span className="flex flex-col gap-1"><span className="text-[16px] leading-tight font-semibold">{hero}</span><span className="flex items-center gap-1.5 text-[12px] text-sub"><Ban size={12} /><RecText rec={rec} noTop /><Pct rec={rec} /></span></span></span>}
+          onClose={onClose}
+        />
+      </div>
+      <div className="scroll-y min-h-0 flex-1">
+        <Section title="By map" sub="with this ban">
+          {maps.length ? (
+            <TopGroup recs={maps.map((m) => m.rec)}>
+              {maps.map((m) => (
+                <div key={m.map} className="grid h-7 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
+                  <MapTag map={m.map} />
+                  <RecText rec={m.rec} className="text-[12px]" />
+                  <Pct rec={m.rec} className="text-right" />
+                </div>
+              ))}
+            </TopGroup>
+          ) : <Nothing />}
+        </Section>
+        {vs.length > 0 && <SeriesList vs={vs} maps />}
+      </div>
+    </Card>
+  );
+}
+
+function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string; groups: Group[]; sel: string | null; onPick: (key: string) => void }) {
   const tone = useTone();
   const scroll = useKeepScroll<HTMLDivElement>(`bans.${side}`);
-  const { cfg } = useTeam();
-  const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
-  const groups = (["T", "D", "S"] as (Role | "")[]).concat("").map((role) => ({ role, rows: rows.filter((r) => (roleOf.get(r.hero) ?? "") === role) })).filter((g) => g.rows.length);
   return (
     <Card className="flex max-h-full min-h-0 flex-col overflow-hidden">
       {/* The tint says whose bans these are: blue = ours, orange = theirs. */}
@@ -43,7 +92,7 @@ function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows:
       />
       <div ref={scroll} className="scroll-fit min-h-0">
         <table className="t">
-          <colgroup><col /><col style={{ width: 90 }} /><col style={{ width: 120 }} /><col style={{ width: 80 }} /></colgroup>
+          <colgroup><col /><col style={{ width: 62 }} /><col style={{ width: 112 }} /><col style={{ width: 70 }} /></colgroup>
           <thead><tr><th>Hero</th><th className="n">Times</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>
           <tbody>
             {groups.map((g) => (
@@ -59,7 +108,7 @@ function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows:
                 </tr>
                 <TopGroup recs={g.rows.map((r) => r.rec)}>
                 {g.rows.map((r) => (
-                  <tr key={r.hero} className={cx(tone(r.rec) === "faint" && "text-faint")}>
+                  <tr key={r.hero} data-item={`${side}:${r.hero}`} onClick={() => onPick(`${side}:${r.hero}`)} className={cx("click", sel === `${side}:${r.hero}` && "sel", tone(r.rec) === "faint" && "text-faint")}>
                     <td><HeroCell hero={r.hero} /></td>
                     <td className="n">{r.rec.n}</td>
                     <td className="n"><RecText rec={r.rec} /></td>
@@ -69,7 +118,7 @@ function BanTable({ side, sub, rows }: { side: "us" | "them"; sub: string; rows:
                 </TopGroup>
               </Fragment>
             ))}
-            {!rows.length && <tr><td colSpan={4} className="!h-20 text-center text-[12px] text-faint">{NOTHING}</td></tr>}
+            {!groups.length && <tr><td colSpan={4} className="!h-20 text-center text-[12px] text-faint">{NOTHING}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -129,6 +129,8 @@
    resizes during a panel slide only clips the image instead of rescaling it every frame. */
 .art-tile { background: linear-gradient(90deg, rgba(9,9,11,.9), rgba(9,9,11,.6)), var(--art) center / 360px auto no-repeat, #18181b; }
 .art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.25)), var(--art) center / cover; }
+/* With a win % on it, the right side is dark too. */
+.rated .art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.7)), var(--art) center / cover; }
 .art-none { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.35)), repeating-linear-gradient(135deg,#a1a1aa 0 6px,#d4d4d8 6px 12px); }
 
 /* Text on map art: light inks and bright result colors so everything reads on the dark art overlay. */
@@ -147,6 +149,25 @@
 /* Chips in a color picked in Settings. Dark mode lightens the text so every color stays readable. */
 .tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 33%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }
 .dark .tinted { color: color-mix(in srgb, var(--c) 48%, white); border-color: color-mix(in srgb, var(--c) 65%, transparent); background: color-mix(in srgb, var(--c) 20%, transparent); }
+
+/* Small touches. None of them change layout, so nothing around them moves. */
+.press { transition: color .15s, background-color .15s, border-color .15s, opacity .15s, filter .15s, transform .08s; }
+.press:active:not(:disabled) { transform: scale(.97); }
+.lift:hover { filter: brightness(.97); }
+.dark .lift:hover, .lift.on-art:hover { filter: brightness(1.2); }
+/* A saved map's tab lights up in its result color, then fades. */
+@keyframes saved { 0%, 25% { box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--flash) 45%, transparent); } 100% { box-shadow: inset 0 0 0 99px transparent; } }
+.saved { animation: saved .8s ease-out; }
+
+/* Team color on the sidebar. */
+.team { --team-text: color-mix(in srgb, var(--team) 85%, black); }
+.dark .team { --team-text: color-mix(in srgb, var(--team) 65%, white); }
+.team .team-badge { border-color: var(--team); background: color-mix(in srgb, var(--team) 16%, transparent); }
+.dark .team .team-badge { background: color-mix(in srgb, var(--team) 32%, transparent); }
+.team .team-dash { background: color-mix(in srgb, var(--team) 14%, transparent); color: var(--team-text); }
+.dark .team .team-dash { background: color-mix(in srgb, var(--team) 22%, transparent); }
+.team .team-dash:hover { background: color-mix(in srgb, var(--team) 26%, transparent); }
+.team .team-dash-on { background: var(--team); color: #fff; }
 
 @layer base {
 html, body, #root {

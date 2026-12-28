@@ -88,6 +88,8 @@ const HEROES: HeroDef[] = (Object.keys(HERO_LIST) as Role[]).flatMap((role) =>
   HERO_LIST[role].map((name) => ({ name, role })),
 );
 
+/** Team colors: no green, yellow or red (results) and no orange (their side). */
+export const TEAM_SWATCHES = ["#0ea5e9", "#2563eb", "#4f46e5", "#7c3aed", "#c026d3", "#ec4899", "#64748b"];
 export const TAG_SWATCHES = ["#3f3f46", "#4f46e5", "#0369a1", "#0f766e", "#15803d", "#a16207", "#c2410c", "#be123c", "#7c3aed"];
 
 export function defaultConfig(): Config {
@@ -114,5 +116,6 @@ export function defaultConfig(): Config {
     backupsKept: 30,
     sidebarOpen: false,
     mapArtTiles: false,
+    playerPct: false,
   };
 }

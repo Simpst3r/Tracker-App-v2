@@ -5,7 +5,7 @@ import { uid } from "../lib/workbook";
 import { cx, Label, Select } from "./ui";
 
 /** Review priority (click again to clear) plus who asked and who it is for. */
-export function ReviewFlag({ g }: { g: Game }) {
+export function ReviewFlag({ g, inline }: { g: Game; /** Joins the row it sits in; who asked wraps to the next line. */ inline?: boolean }) {
   const { data, update } = useTeam();
   const r = data.reviews.find((x) => x.gameId === g.id);
   const people = ["Coach", ...data.players.filter((p) => p.active).map((p) => p.name)];
@@ -17,9 +17,10 @@ export function ReviewFlag({ g }: { g: Game }) {
   });
   const edit = (fn: (x: NonNullable<typeof r>) => void) => update((d) => { const x = d.reviews.find((y) => y.gameId === g.id); if (x) fn(x); });
   return (
-    <div className="flex h-[34px] items-center gap-3">
-      <Label className="w-12 shrink-0">Review</Label>
-      <div className="flex gap-1">
+    <div className={inline ? "contents" : "flex h-[34px] items-center gap-3"}>
+      {!inline && <Label className="w-12 shrink-0">Review</Label>}
+      <div className={cx("flex items-center gap-1", inline && "ml-auto")}>
+        {inline && <Label className="mr-1">Review</Label>}
         {(["High", "Medium", "Low"] as const).map((p) => (
           <button
             key={p}
@@ -37,14 +38,14 @@ export function ReviewFlag({ g }: { g: Game }) {
         ))}
       </div>
       {r && (
-        <>
+        <div className={inline ? "flex w-full justify-end gap-2" : "contents"}>
           <Select aria-label="Requested by" value={r.requestedBy} onChange={(e) => edit((x) => (x.requestedBy = e.target.value))} className="h-[28px] w-[120px]">
             {[...new Set([...people, r.requestedBy])].map((p) => <option key={p} value={p}>By {p}</option>)}
           </Select>
           <Select aria-label="For" value={r.forWho} onChange={(e) => edit((x) => (x.forWho = e.target.value))} className="h-[28px] w-[120px]">
             {[...new Set(["Team", ...people.slice(1), r.forWho])].map((p) => <option key={p} value={p}>For {p}</option>)}
           </Select>
-        </>
+        </div>
       )}
     </div>
   );

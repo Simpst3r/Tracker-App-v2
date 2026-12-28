@@ -37,7 +37,7 @@ const splitList = (s: string) => s.split(/[\n;,]+/).map((x) => x.trim()).filter(
 export function toWorkbook(d: TeamData, modeOf: (map: string) => string): Workbook {
   const seriesById = new Map(d.series.map((s) => [s.id, s]));
   const wb: Workbook = {};
-  wb.Team = table(["Key", "Value"], [["Team name", d.teamName], ["Event", d.event ?? ""], ["Short name", d.shortName ?? ""], ["Short event", d.shortEvent ?? ""], ["Format", "Team Tracker v1"]]);
+  wb.Team = table(["Key", "Value"], [["Team name", d.teamName], ["Event", d.event ?? ""], ["Short name", d.shortName ?? ""], ["Short event", d.shortEvent ?? ""], ["Color", d.color ?? ""], ["Format", "Team Tracker v1"]]);
   wb.Players = table(["ID", "Name", "Role", "Active"], d.players.map((p) => [p.id, p.name, p.role, yes(p.active)]));
   wb.Series = table(
     ["ID", "Date", "Type", "Tournament", "Opponent", "Favorite", "Live", "Note"],
@@ -183,7 +183,7 @@ export function fromWorkbook(wb: Workbook): TeamData {
     const slots = [1, 2, 3, 4, 5].map((i) => ({ hero: str(r[`Hero ${i}`]), swaps: splitList(str(r[`Swaps ${i}`])) })).filter((x) => x.hero);
     return { id: str(r.ID), name: str(r.Name), heroes: slots.map((x) => x.hero), swaps: slots.map((x) => x.swaps) };
   });
-  return { teamName: team["Team name"] ?? "", event: team.Event ?? "", shortName: team["Short name"] ?? "", shortEvent: team["Short event"] ?? "", players, series, games, reviews, partners, comps };
+  return { teamName: team["Team name"] ?? "", event: team.Event ?? "", shortName: team["Short name"] ?? "", shortEvent: team["Short event"] ?? "", color: /^#[0-9a-f]{6}$/i.test(team.Color ?? "") ? team.Color : "", players, series, games, reviews, partners, comps };
 }
 
 /* Excel may hand back a date as a serial number or a full timestamp. */

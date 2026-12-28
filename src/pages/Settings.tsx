@@ -4,7 +4,7 @@ import { abbreviate, initials, MapBanner, ModeIcon, Portrait, RoleIcon } from ".
 import { teamEvent } from "../components/Sidebar";
 import { Button, Card, cx, Input, Label, PageHead, Seg, SEL_ROW, Select } from "../components/ui";
 import * as be from "../lib/backend";
-import { ROLE_NAMES, shortMap, TAG_SWATCHES } from "../lib/defaults";
+import { ROLE_NAMES, shortMap, TAG_SWATCHES, TEAM_SWATCHES } from "../lib/defaults";
 import { pickImage } from "../lib/image";
 import { useKeepScroll, usePageState } from "../lib/pageState";
 import { capFirst } from "../lib/score";
@@ -88,23 +88,24 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+/** With `colors`, only those can be picked, and a click on the picked one clears it. */
+function Swatches({ value, onChange, colors }: { value: string; onChange: (c: string) => void; colors?: string[] }) {
   return (
     <div className="flex items-center gap-2">
-      {[...new Set([...TAG_SWATCHES, value])].map((c) => (
+      {(colors ?? [...new Set([...TAG_SWATCHES, value])]).map((c) => (
         <button
           key={c}
           type="button"
           aria-label={`Color ${c}`}
-          onClick={() => onChange(c)}
+          onClick={() => onChange(colors && c === value ? "" : c)}
           className="h-5 w-5 rounded-full"
           style={{ background: c, boxShadow: c === value ? `0 0 0 2px var(--card), 0 0 0 4px ${c}` : undefined }}
         />
       ))}
-      <label className="relative flex h-6 items-center rounded-md border border-line px-1.5 text-[11px] text-sub hover:bg-muted" title="Custom color">
+      {!colors && <label className="relative flex h-6 items-center rounded-md border border-line px-1.5 text-[11px] text-sub hover:bg-muted" title="Custom color">
         <Palette size={13} />
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
-      </label>
+      </label>}
     </div>
   );
 }
@@ -136,6 +137,12 @@ function General() {
             <span className="text-[12px] text-sub">Short versions show on the collapsed sidebar</span>
           </Row>
         )}
+        {data && (
+          <Row label="Team color">
+            <Swatches value={data.color ?? ""} colors={TEAM_SWATCHES} onChange={(c) => update((d) => (d.color = c))} />
+            <span className="text-[12px] text-sub">Badge and Dashboard button. Click again to clear</span>
+          </Row>
+        )}
         <Row label="Sidebar">
           <Seg
             value={cfg.sidebarOpen ? "open" : "closed"}
@@ -150,11 +157,20 @@ function General() {
             options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
           />
         </Row>
+        <Row label="Win % on player tabs">
+          <Seg
+            value={cfg.playerPct ? "on" : "off"}
+            onChange={(v) => setCfg((c) => ({ ...c, playerPct: v === "on" }))}
+            options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+          />
+        </Row>
       </Sect>
       <Sect title="Shortcuts">
         <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-y-2 text-fg2">
           <span>Ctrl + N</span><span className="text-sub">New scrim</span>
           <span>Ctrl + M</span><span className="text-sub">New match</span>
+          <span>Ctrl + K</span><span className="text-sub">Search maps, heroes, players, teams, comps and replay codes</span>
+          <span>Ctrl + V</span><span className="text-sub">Paste a replay code onto the map you are editing</span>
           <span>Ctrl + 1–8</span><span className="text-sub">Go to a page (sidebar order)</span>
           <span>W / L / D</span><span className="text-sub">Set map result</span>
           <span>Enter</span><span className="text-sub">Save map, go to next</span>

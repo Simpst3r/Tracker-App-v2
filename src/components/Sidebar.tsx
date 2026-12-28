@@ -1,7 +1,8 @@
-import { Ban, Check, ChevronsLeft, ClipboardList, LayoutDashboard, List, Phone, Plus, PlayCircle, SlidersHorizontal, User, Users } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Ban, Check, ChevronsLeft, ClipboardList, LayoutDashboard, List, Phone, Plus, PlayCircle, Search, SlidersHorizontal, User, Users } from "lucide-react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useStore } from "../lib/store";
 import type { TeamData } from "../lib/types";
+import { openSearch } from "../lib/pageState";
 import { abbreviate } from "./art";
 import { Button, cx, Input, Popover } from "./ui";
 
@@ -59,7 +60,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
   // and labels stay rendered, fading out and getting clipped as the width shrinks. Nothing re-centers mid-animation.
   const fade = cx("shrink-0 whitespace-nowrap text-clip transition-opacity duration-150", open ? "opacity-100" : "pointer-events-none opacity-0");
   return (
-    <aside className={cx("flex h-full shrink-0 flex-col border-r border-line bg-card px-3 py-4 transition-[width] duration-150 ease-out", open ? "w-[220px]" : "w-[64px]")}>
+    <aside style={data?.color ? ({ "--team": data.color } as CSSProperties) : undefined} className={cx(data?.color && "team", "flex h-full shrink-0 flex-col border-r border-line bg-card px-3 py-4 transition-[width] duration-150 ease-out", open ? "w-[220px]" : "w-[64px]")}>
       <div className="relative">
         <button
           type="button"
@@ -68,7 +69,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
           className="flex h-[46px] w-full items-center gap-2.5 overflow-hidden rounded-lg hover:bg-muted"
         >
           {/* Collapsed, the codes are the whole label; expanded, the full names take over next to them. */}
-          <span className="flex h-[46px] w-[39px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg border border-line bg-muted leading-none">
+          <span className="flex h-[46px] w-[39px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg border border-line bg-muted leading-none team-badge">
             <span className="text-clip font-bold" style={{ fontSize: codeSize(teamCode, 13) }}>{teamCode}</span>
             {eventCode && <span className="text-clip font-semibold text-sub" style={{ fontSize: codeSize(eventCode, 10.5) }}>{eventCode}</span>}
           </span>
@@ -121,9 +122,9 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
             onClick={() => setPage(id)}
             disabled={!data && id !== "settings"}
             className={cx(
-              "relative flex items-center gap-2.5 rounded-md px-[11px] text-[13px]",
+              "press relative flex items-center gap-2.5 rounded-md px-[11px] text-[13px]",
               // The Dashboard is the main page: always tinted, solid when open, set apart by a line.
-              id === "maps" ? cx("h-10 font-semibold", page === id ? "bg-[color:var(--dash)] text-white" : "bg-[color:var(--dash)]/12 text-[color:var(--match)] hover:bg-[color:var(--dash)]/20")
+              id === "maps" ? cx("h-10 font-semibold", page === id ? "team-dash-on bg-[color:var(--dash)] text-white" : "team-dash bg-[color:var(--dash)]/12 text-[color:var(--match)] hover:bg-[color:var(--dash)]/20")
                 : cx("h-9", page === id ? "bg-muted font-semibold text-fg" : "text-sub hover:bg-muted hover:text-fg"),
             )}
           >
@@ -141,6 +142,12 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
       </nav>
 
       <div className="mt-auto flex flex-col gap-2">
+        {data && (
+          <button type="button" onClick={openSearch} title={open ? "Ctrl+K" : "Search · Ctrl+K"} className="flex h-9 items-center gap-2.5 overflow-hidden rounded-md px-[11px] text-[13px] text-sub hover:bg-muted hover:text-fg">
+            <Search size={18} className="shrink-0" />
+            <span className={fade}>Search</span>
+          </button>
+        )}
         <div
           title={save.kind === "error" ? save.message : save.backupAt ? `Backup ${ago(save.backupAt)}` : "Backups are made once a day"}
           className={cx("flex h-7 items-center gap-2 overflow-hidden pl-4 text-[11px]", save.kind === "error" ? "text-bad" : "text-sub")}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { QuickSearch } from "./components/Search";
 import { NAV, Sidebar, type Page } from "./components/Sidebar";
 import { ArtStyles } from "./components/art";
 import { Button, Input, UndoBar } from "./components/ui";
@@ -72,6 +73,7 @@ export function App() {
         {!data && page !== "settings" ? <Welcome /> : <PageView page={page} />}
       </main>
       <UndoBar />
+      <QuickSearch />
     </div>
   );
 }

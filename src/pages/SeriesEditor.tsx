@@ -1,11 +1,11 @@
-import { Ban, CalendarDays, Plus, Trash2, Wand2, X } from "lucide-react";
+import { Ban, CalendarDays, Copy as CopyIcon, Pencil, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
-import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
+import { ComboInput, DatePicker, fmtDate, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
 import { ROLE_NAMES } from "../lib/defaults";
-import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TagChip, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
-import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf } from "../lib/entry";
+import { blankAttack, blankGame, deleteGame, deleteSeries, gamesOf, missingOf, replayCode, untouched } from "../lib/entry";
 import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
 import { fillComp, seriesScore, today } from "../lib/stats";
 import { useTeam } from "../lib/store";
@@ -25,7 +25,13 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   const [naming, setNaming] = useState(false);
   const [newTour, setNewTour] = useState<string | null>(null);
 
-  useEffect(() => { setTab(0); }, [seriesId]);
+  // Type, date and opponent fold into the header once a map is picked, so the whole map fits on screen.
+  const [fields, setFields] = useState(() => !s?.opponent || (s.type === "Match" && !s.tournament));
+  const [flash, setFlash] = useState({ id: "", n: 0 });
+  const [ask, setAsk] = useState(false);
+  const [pasted, setPasted] = useState(0);
+
+  useEffect(() => { setTab(0); setFields(!s?.opponent || (s.type === "Match" && !s.tournament)); setAsk(false); }, [seriesId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab >= games.length && games.length) setTab(games.length - 1); }, [games.length, tab]);
 
   const g = games[Math.min(tab, games.length - 1)];
@@ -52,7 +58,23 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     });
     setTab(games.length);
   };
-  const saveMap = () => { if (tab < games.length - 1) setTab(tab + 1); else addMap(); };
+  const foldFields = () => { if (s?.opponent && (s.type !== "Match" || s.tournament)) setFields(false); };
+  const saveMap = () => {
+    if (g?.result) setFlash({ id: g.id, n: flash.n + 1 });
+    foldFields();
+    if (tab < games.length - 1) setTab(tab + 1); else addMap();
+  };
+  /** The blank map that Save opened after the last one is dropped, so it never shows up in the log. */
+  const finish = () => {
+    update((d) => {
+      const x = d.series.find((y) => y.id === seriesId);
+      if (x) x.live = false;
+      const last = gamesOf(d, seriesId).at(-1);
+      if (last && last.order > 1 && untouched(last)) deleteGame(d, last.id);
+    });
+    onClose();
+  };
+  const gaps = games.map((x, i) => ({ i, x, need: missingOf(x) })).filter(({ i, x, need }) => need.length && !(i > 0 && i === games.length - 1 && untouched(x)));
 
   // Keys: W / L / D set the result, Enter saves the map, ← → switch maps.
   useEffect(() => {
@@ -70,6 +92,23 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
     return () => window.removeEventListener("keydown", h);
   });
 
+  // Ctrl+V anywhere in the editor puts a replay code on this map. Text boxes keep their own paste, except score boxes.
+  useEffect(() => {
+    const h = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (document.querySelector(".popover") || (t.closest?.("input, textarea, select") && !t.closest("[data-score]"))) return;
+      const code = replayCode(e.clipboardData?.getData("text") ?? "");
+      if (!code || !g) return;
+      e.preventDefault();
+      if (g.replay === code) return;
+      const put = (d: TeamData) => { const x = d.games.find((y) => y.id === g.id); if (x) x.replay = code; };
+      if (g.replay) remove(`Replaced ${g.map || "map"}'s replay code`, put); else update(put);
+      setPasted((n) => n + 1);
+    };
+    window.addEventListener("paste", h);
+    return () => window.removeEventListener("paste", h);
+  });
+
   if (!s) return null;
   const score = seriesScore(games);
   const played = score.w + score.l + score.d;
@@ -82,8 +121,13 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHead
-        title={`${s.type} vs ${s.opponent || "…"}`}
-        sub={<><span>{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</span>{s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}</>}
+        title={
+          <span className="flex items-center gap-1.5">
+            <h2 className="m-0 truncate text-[16px] leading-tight font-semibold">{s.type} vs {s.opponent || "…"}</h2>
+            <Button size="icon-sm" variant="ghost" className="!h-6 !w-6" aria-pressed={fields} title={fields ? "Hide type, date and opponent" : "Edit type, date and opponent"} onClick={() => setFields(!fields)}><Pencil size={13} /></Button>
+          </span>
+        }
+        sub={<>{!fields && <><span className="shrink-0">{fmtDate(s.date)}</span>{isMatch && s.tournament && <TagChip name={s.tournament} />}</>}<span>{played ? `${score.w}–${score.l}${score.d ? `–${score.d}` : ""} after ${played} map${played > 1 ? "s" : ""}` : "No maps scored yet"}</span>{s.live && <span className="rounded-full border border-[color:var(--match)] px-2 text-[11px] font-medium text-[color:var(--match)]">Live</span>}</>}
         onClose={onClose}
         right={
           <>
@@ -93,10 +137,10 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
         }
       />
 
-      <div className="scroll-y min-h-0 flex-1 py-4 pr-1.5 pl-4">
-        <div className="flex flex-col gap-4">
+      <div className="scroll-y min-h-0 flex-1 py-3 pr-1.5 pl-4">
+        <div className="flex flex-col gap-3">
           {/* Series fields */}
-          <div className="grid grid-cols-[136px_132px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
+          {fields && <div className="grid grid-cols-[136px_132px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
             <div className="flex flex-col gap-1.5">
               <Label>Type</Label>
               <Seg
@@ -156,11 +200,11 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                 )}
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Map tabs */}
           <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(games.length + 1, 7)}, minmax(0, 1fr))` }}>
-            {games.map((x, i) => <MapTab key={x.id} g={x} i={i} active={i === tab} onClick={() => setTab(i)} />)}
+            {games.map((x, i) => <MapTab key={x.id === flash.id ? `${x.id}${flash.n}` : x.id} g={x} i={i} active={i === tab} flash={x.id === flash.id} need={i === tab ? [] : gaps.find((y) => y.i === i)?.need ?? []} onClick={() => setTab(i)} />)}
             <button
               type="button"
               onClick={addMap}
@@ -171,10 +215,10 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
           </div>
 
           {g && (
-            <div className="flex flex-col gap-4 rounded-[10px] border border-line p-4">
+            <div className="flex flex-col gap-3 rounded-[10px] border border-line px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } })} />
+                  <MapPicker key={g.id} value={g.map} autoOpen={!g.map && (tab > 0 || !!s.opponent)} onPick={(m) => editGame((x) => { if (x.map !== m) { x.map = m; x.points = []; } foldFields(); })} />
                   <FillCompSlot g={g} editGame={editGame} />
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -185,25 +229,23 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
                 </div>
               </div>
 
-              {g.map && <ScoreEntry g={g} scoring={scoring} hybrid={capFirst(mode)} points={mapDef?.points ?? []} edit={editScore} />}
+              {g.map && <div data-score><ScoreEntry g={g} scoring={scoring} hybrid={capFirst(mode)} points={mapDef?.points ?? []} edit={editScore} /></div>}
 
               <div className="grid grid-cols-2 gap-4">
                 <Lineup side="ours" g={g} editGame={editGame} box={usBox} cover={themBox} />
-                <Lineup side="theirs" g={g} editGame={editGame} box={themBox} cover={usBox} />
+                <Lineup side="theirs" g={g} editGame={editGame} box={themBox} cover={usBox} prev={games[tab - 1]} />
               </div>
 
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
-                <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <BanSlot label="Us" hero={g.ourBan} onPick={(h) => editGame((x) => (x.ourBan = h))} />
                   <BanSlot label="Them" hero={g.theirBan} onPick={(h) => editGame((x) => (x.theirBan = h))} />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Label className="w-12 shrink-0">Replay</Label>
-                  <InputCopy value={g.replay} placeholder="Code" onChange={(v) => editGame((x) => (x.replay = v.toUpperCase().trim()))} className="flex-1" inputClassName="font-mono" title="Copy replay code" />
+                <div key={pasted} className={cx("w-[122px] shrink-0 rounded-md", pasted > 0 && "saved")} style={{ "--flash": "var(--match)" } as CSSProperties}>
+                  <InputCopy value={g.replay} placeholder="Replay code" onChange={(v) => editGame((x) => (x.replay = v.toUpperCase().trim()))} inputClassName={g.replay ? "font-mono" : ""} title="Copy replay code" />
                 </div>
+                <ReviewFlag g={g} inline />
               </div>
-
-              <ReviewFlag g={g} />
             </div>
           )}
         </div>
@@ -214,7 +256,19 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
           <Kbd>W</Kbd><Kbd>L</Kbd>{canDraw(scoring) && <Kbd>D</Kbd>} result · <Kbd>←</Kbd><Kbd>→</Kbd> maps
         </span>
         <div className="flex gap-2">
-          <Button onClick={() => { editSeries((x) => (x.live = false)); onClose(); }}>Finish series</Button>
+          <span className="relative">
+            <Button onClick={() => (gaps.length ? setAsk(!ask) : finish())}>Finish series</Button>
+            <Popover open={ask} onClose={() => setAsk(false)} className="right-0 bottom-10 w-[300px]">
+              <div className="px-2 pt-1 pb-1.5 text-[12px] font-medium text-sub">Still missing</div>
+              {gaps.map(({ i, x, need }) => (
+                <button key={x.id} type="button" title="Go to this map" onClick={() => { setTab(i); setAsk(false); }} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-muted">
+                  <span className="shrink-0 font-medium">{i + 1} · {x.map ? shortMap(x.map, cfg.maps.find((m) => m.name === x.map)) : "No map"}</span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[12px] text-sub" title={need.join(", ")}>{need.join(", ")}</span>
+                </button>
+              ))}
+              <Button size="sm" className="mt-2 w-full" onClick={finish}>Finish anyway</Button>
+            </Popover>
+          </span>
           <Button variant="primary" onClick={saveMap}>Save map <Kbd>Enter</Kbd></Button>
         </div>
       </div>
@@ -222,7 +276,7 @@ export function SeriesEditor({ seriesId, onClose, onDone }: { seriesId: string; 
   );
 }
 
-function MapTab({ g, i, active, onClick }: { g: Game; i: number; active: boolean; onClick: () => void }) {
+function MapTab({ g, i, active, flash, need, onClick }: { g: Game; i: number; active: boolean; flash: boolean; need: string[]; onClick: () => void }) {
   const def = useMapDef(g.map);
   const mode = useMode(def?.mode ?? "");
   const c = mode?.color ?? "#a1a1aa";
@@ -230,8 +284,10 @@ function MapTab({ g, i, active, onClick }: { g: Game; i: number; active: boolean
     <button
       type="button"
       onClick={onClick}
-      className={cx("flex h-[58px] flex-col justify-center gap-1 rounded-lg border p-1 text-left", resTile(g.result), active && SEL_TILE)}
+      style={{ "--flash": g.result === "W" ? "var(--good)" : g.result === "L" ? "var(--bad)" : "var(--sub)" } as CSSProperties}
+      className={cx("press relative flex h-[58px] flex-col justify-center gap-1 rounded-lg border p-1 text-left", resTile(g.result), active && SEL_TILE, flash && "saved")}
     >
+      {need.length > 0 && <span title={`Missing: ${need.join(", ")}`} className="absolute right-1.5 bottom-[9px] h-2 w-2 rounded-full bg-mid" />}
       <span
         className="tinted flex h-[26px] w-full items-center justify-center truncate rounded-[5px] border px-1 text-[11px] font-semibold"
         style={{ "--c": c } as CSSProperties}
@@ -251,7 +307,7 @@ function ResultBtn({ r, on, onClick }: { r: Result; on: boolean; onClick: () => 
       type="button"
       onClick={onClick}
       className={cx(
-        "h-[34px] min-w-[56px] rounded-md border px-3 text-[13px] font-semibold",
+        "press h-[34px] min-w-[56px] rounded-md border px-3 text-[13px] font-semibold",
         !on && "border-line bg-card text-sub hover:bg-muted",
         on && r === "W" && "border-good bg-good-bg text-good",
         on && r === "L" && "border-bad bg-bad-bg text-bad",
@@ -277,7 +333,7 @@ function WL({ value, onChange, fill, disabled }: { disabled?: boolean; value: "W
           disabled={disabled}
           onClick={() => onChange(value === r ? "" : r)}
           className={cx(
-            "h-[28px] min-w-[36px] rounded-md border text-[12px] font-semibold",
+            "press h-[28px] min-w-[36px] rounded-md border text-[12px] font-semibold",
             value !== r && CHIP_OFF,
             value === r && r === "W" && CHIP_GOOD,
             value === r && r === "L" && CHIP_BAD,
@@ -449,12 +505,15 @@ function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => vo
   );
 }
 
-function Lineup({ side, g, editGame, box, cover }: {
+function Lineup({ side, g, editGame, box, cover, prev }: {
+  /** The map before this one: its enemy starters can be copied over. */
+  prev?: Game;
   side: "ours" | "theirs"; g: Game; editGame: (fn: (g: Game) => void) => void; box: RefObject<HTMLDivElement | null>; cover: RefObject<HTMLDivElement | null>;
 }) {
   const { data } = useTeam();
   const [picker, setPicker] = useState<number | null>(null);
   const slots: Slot[] = g[side];
+  const canCopy = !!prev && picker === null && slots.every((s) => !s.heroes.length) && prev.theirs.some((s) => s.heroes.length);
   const taken = slots.flatMap((s) => s.heroes);
   const setSlot = (i: number, fn: (s: Slot) => void) => editGame((x) => fn(x[side][i]));
   // Bring the other box fully into view before the picker opens over it, so it never moves after appearing.
@@ -464,7 +523,17 @@ function Lineup({ side, g, editGame, box, cover }: {
     setPicker(i);
   };
   return (
-    <div ref={box} className={cx("flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
+    <div ref={box} className={cx("relative flex flex-col gap-1.5 rounded-lg border p-2", side === "ours" ? TINT.us : TINT.them)}>
+      {canCopy && (
+        <Button
+          size="sm"
+          title="Copy their 5 starting heroes from the map before"
+          className="absolute top-1/2 right-2 z-[1] -translate-y-1/2"
+          onClick={() => editGame((x) => prev!.theirs.forEach((p, i) => { if (x.theirs[i]) x.theirs[i].heroes = p.heroes.slice(0, 1); }))}
+        >
+          <CopyIcon size={13} />Same as map {prev!.order}
+        </Button>
+      )}
       {SLOT_ROLES.map((role: Role, i) => {
         const s = slots[i];
         const roster = data.players.filter((p) => p.active || p.name === s.player);
