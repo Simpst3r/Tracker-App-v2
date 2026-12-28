@@ -10,9 +10,11 @@ import { seriesScore } from "../lib/stats";
 import { useTeam } from "../lib/store";
 import type { Game, Series } from "../lib/types";
 
-export const COLS = 6;
+export const COLS = 6; // tiles per series row; scrims go up to 6 maps
 
-const weekday = (iso: string) => !/^\d{4}-\d\d-\d\d$/.test(iso) ? "" : new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }); // tiles per series row; scrims go up to 6 maps
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// A plain lookup: asking the browser to format each date took longer than drawing the rest of the row.
+const weekday = (iso: string) => (/^\d{4}-\d\d-\d\d$/.test(iso) ? DAYS[new Date(iso + "T12:00:00").getDay()] ?? "" : "");
 
 export function FavStar({ s }: { s: Series }) {
   const { update } = useTeam();

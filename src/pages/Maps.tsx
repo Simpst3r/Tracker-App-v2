@@ -202,11 +202,11 @@ function Trend({ all }: { all: View[] }) {
   );
 }
 
-export function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+export function Section({ title, order, sub, children }: { title: string; /** How the list is sorted, faint beside the title. */ order?: React.ReactNode; sub?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2 border-t border-line py-2.5 pr-1.5 pl-4">
       <div className="flex h-5 items-center justify-between">
-        <Label title>{title}</Label>
+        <span className="flex items-baseline gap-2"><Label title>{title}</Label>{order && <span className="text-[11px] text-faint">{order}</span>}</span>
         {sub && <span className="text-[11px] text-faint">{sub}</span>}
       </div>
       {children}
@@ -333,13 +333,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           )) : <Nothing />}
           </TopGroup>
         </Section>
-        <Section title="Bans" sub="our win % with the ban · times">
+        <Section title="Bans" order={<><span className="text-us opacity-80">most used</span> · <span className="text-them opacity-80">toughest first</span></>} sub="our win % with the ban · times">
           <div className="flex flex-col gap-1.5">
             <div className="min-w-0 rounded-lg border border-us-line bg-us-bg p-1.5" title="Our bans, most used first: our win % on the maps where we banned that hero"><Strip items={ourBans} wide /></div>
             <div className="min-w-0 rounded-lg border border-them-line bg-them-bg p-1.5" title="Their bans, lowest win % first: our win % on the maps where they banned that hero"><Strip items={theirBans} all={theirAll} wide /></div>
           </div>
         </Section>
-        <Section title="Heroes faced here" sub="our win % · maps">
+        <Section title="Heroes faced here" order="most faced" sub="our win % · maps">
           <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played, most faced first: our win % on the maps where we faced that hero"><Strip items={enemies} all={facedAll} /></div>
         </Section>
         <SeriesList vs={vs} />

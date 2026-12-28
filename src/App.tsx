@@ -5,7 +5,7 @@ import { ArtStyles } from "./components/art";
 import { Button, Input, UndoBar } from "./components/ui";
 import { startSeries } from "./lib/entry";
 import { goTo, openSeries, usePageState } from "./lib/pageState";
-import { useStore } from "./lib/store";
+import { useSaveState, useStore } from "./lib/store";
 import { LogPage } from "./pages/Log";
 import { MapsPage } from "./pages/Maps";
 import { PlayersPage } from "./pages/Players";
@@ -31,7 +31,7 @@ function useTheme() {
 }
 
 export function App() {
-  const { ready, cfg, data, save, update } = useStore();
+  const { ready, cfg, data, update } = useStore();
   const [page] = usePageState<Page>("page", "maps");
   useTheme();
   // Ctrl+1–8 jumps to the pages in sidebar order.
@@ -66,15 +66,23 @@ export function App() {
       <ArtStyles />
       <Sidebar page={page} setPage={goTo} />
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-hidden px-8 py-6">
-        {save.kind === "error" && (
-          <div className="flex h-9 shrink-0 items-center rounded-md border border-bad-line bg-bad-bg px-3 text-[13px] text-bad">
-            <span className="truncate">{save.message}{data ? " Retrying…" : ""}</span>
-          </div>
-        )}
+        <SaveError />
         {!data && page !== "settings" ? <Welcome /> : <PageView page={page} />}
       </main>
       <UndoBar />
       <QuickSearch />
+    </div>
+  );
+}
+
+/** Says why the last save failed; saving keeps retrying while a team is open. */
+function SaveError() {
+  const { data } = useStore();
+  const save = useSaveState();
+  if (save.kind !== "error") return null;
+  return (
+    <div className="flex h-9 shrink-0 items-center rounded-md border border-bad-line bg-bad-bg px-3 text-[13px] text-bad">
+      <span className="truncate">{save.message}{data ? " Retrying…" : ""}</span>
     </div>
   );
 }

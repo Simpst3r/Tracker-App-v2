@@ -4,7 +4,7 @@ import { Portrait } from "../components/art";
 import { AgainstHead, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { LineupPicker } from "../components/pickers";
-import { Button, Card, CardHead, cx, Empty, NOTHING, Input, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
+import { Button, Card, CardHead, cx, Empty, NOTHING, Input, onPress, PageHead, Pct, REC_COL, RecText, SEL_ROW, TopGroup, WLBar } from "../components/ui";
 import { applyFilter, byPct, compMatches, compSpots, groupRec, lineupKey, ourStart, record, theirStart, triosOf, views, type Rec, type View } from "../lib/stats";
 import { useKeepScroll, useListKeys, usePageState } from "../lib/pageState";
 import { useTeam } from "../lib/store";
@@ -139,14 +139,14 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                 const inComp = [...e.heroes, ...e.swaps.flat()];
                 return (
                   <span key={spot} className="relative flex min-w-9 flex-col items-center gap-1">
-                    <button type="button" onClick={() => { const s = i < 0 ? firstFree(slotRole) : spot; setPick(pick?.i === s && pick.k === -1 ? null : { i: s, k: -1 }); }} aria-label="Change hero" title={core}>
+                    <button type="button" {...onPress(() => { const s = i < 0 ? firstFree(slotRole) : spot; setPick(pick?.i === s && pick.k === -1 ? null : { i: s, k: -1 }); })} aria-label="Change hero" title={core}>
                       {core ? <Portrait hero={core} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-line text-faint">+</span>}
                     </button>
                     {/* Swaps: heroes that can stand in for this one without changing the comp. */}
                     {core && (
                       <span className="flex h-[18px] items-center gap-0.5" title={alts.length ? `Swaps: ${alts.join(", ")}` : "Add a swap"}>
                         {alts.map((h, k) => (
-                          <button key={h} type="button" onClick={() => setPick(pick?.i === spot && pick.k === k ? null : { i: spot, k })} aria-label={`Swap ${h}`}>
+                          <button key={h} type="button" {...onPress(() => setPick(pick?.i === spot && pick.k === k ? null : { i: spot, k }))} aria-label={`Swap ${h}`}>
                             <Portrait hero={h} size={18} />
                           </button>
                         ))}
@@ -154,7 +154,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                           <button
                             type="button"
                             aria-label="Add swap"
-                            onClick={() => setPick(pick?.i === spot && pick.k === alts.length ? null : { i: spot, k: alts.length })}
+                            {...onPress(() => setPick(pick?.i === spot && pick.k === alts.length ? null : { i: spot, k: alts.length }))}
                             className="flex h-[18px] w-[18px] items-center justify-center rounded border border-dashed border-line text-[11px] leading-none text-faint hover:bg-muted"
                           >+</button>
                         )}

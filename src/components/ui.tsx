@@ -1,5 +1,5 @@
 import { Check, Copy as CopyIcon, X } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes , type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Rec, Tone } from "../lib/stats";
 import { fmtRec, pct, tone, topCut } from "../lib/stats";
@@ -116,6 +116,18 @@ export function Label({ children, className, title }: { children: ReactNode; cla
   return <span className={cx("text-[12px]", title ? "font-semibold text-fg" : "font-medium text-sub", className)}>{children}</span>;
 }
 
+/** Opens a menu or picker as the mouse goes down, the way a native dropdown does, instead of on release.
+ *  Keyboard "clicks" still work. A text box being typed in is left first, so it keeps what was typed. */
+export const onPress = (fn: () => void) => ({
+  onMouseDown: (e: ReactMouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); // focus stays free for the search box of the picker
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    fn();
+  },
+  onClick: (e: ReactMouseEvent) => { if (e.detail === 0) fn(); },
+});
+
 /** Floating panel, drawn over the whole page (portal) so no card or scroll area can clip it.
  *  It sits under (or, with a bottom-* class, above) the element it is placed in, flips when there is no room,
  *  and stays inside the window. Closes on Escape, a click outside, or a second click on the button that opened it. */
@@ -173,6 +185,7 @@ export function Popover({ open, onClose, children, className, cover }: {
     window.addEventListener("scroll", place, true);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open, alignRight, above, matchWidth, cover]);
+  // See-through until it is placed, never hidden: a hidden search box can't take the focus.
   return (
     <>
       <span ref={mark} hidden />
@@ -181,7 +194,7 @@ export function Popover({ open, onClose, children, className, cover }: {
           ref={ref}
           style={coverRect
             ? { position: "fixed", top: pos?.top ?? coverRect.top, left: pos?.left ?? coverRect.left, width: pos?.width ?? coverRect.width, height: pos?.height ?? coverRect.height }
-            : { position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, visibility: pos ? "visible" : "hidden" }}
+            : { position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, height: pos?.height, opacity: pos ? undefined : 0 }}
           className={cx("popover z-50 rounded-[10px] border border-line bg-card p-2 shadow-[0_8px_30px_rgba(0,0,0,.16)]", own)}
         >
           {children}

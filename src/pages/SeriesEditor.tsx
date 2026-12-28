@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObjec
 import { Portrait, RoleIcon, useMapDef, useMode } from "../components/art";
 import { ComboInput, DatePicker, HeroPicker, LineupPicker, MapPicker, PICKER_H, PICKER_W } from "../components/pickers";
 import { ROLE_NAMES } from "../lib/defaults";
-import { Button, cx, Input, InputCopy, Kbd, Label, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
+import { Button, cx, Input, InputCopy, Kbd, Label, onPress, PanelHead, Popover, resTile, Seg, SEL_TILE, Select, TINT } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { blankAttack, blankGame, changeMap, deleteGame, deleteSeries, gamesOf, missingOf, untouched } from "../lib/entry";
 import { applyScore, canDraw, capFirst, needsOvertime, payloadScored, payloadSummary, playedOt, pointsScore, CONTROL_WIN, FLASH_WIN } from "../lib/score";
@@ -472,7 +472,7 @@ function FillCompSlot({ g, editGame }: { g: Game; editGame: (fn: (g: Game) => vo
   };
   return (
     <span className="relative">
-      <Button size="sm" variant="outline" className="gap-1.5" title="Fill our 5 starting heroes from a named comp" onClick={() => setOpen(!open)}>
+      <Button size="sm" variant="outline" className="gap-1.5" title="Fill our 5 starting heroes from a named comp" {...onPress(() => setOpen(!open))}>
         <Wand2 size={13} />Fill comp
       </Button>
       <Popover open={open} onClose={() => setOpen(false)} className={cx(PICKER_W, "top-10 left-0")}>
@@ -540,7 +540,7 @@ function Lineup({ side, g, editGame, box, cover, prev }: {
             )}
             <div className="flex gap-1">
               {s.heroes.map((hero, k) => (
-                <button key={hero} type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} onClick={() => openPicker(i)} className={cx("block rounded-md", picker === i && "ring-2 ring-[color:var(--match)]")}>
+                <button key={hero} type="button" title={k === 0 ? `${hero} (start)` : `${hero} (swap)`} {...onPress(() => openPicker(i))} className={cx("block rounded-md", picker === i && "ring-2 ring-[color:var(--match)]")}>
                   <Portrait hero={hero} size={30} />
                 </button>
               ))}
@@ -548,7 +548,7 @@ function Lineup({ side, g, editGame, box, cover, prev }: {
                 <button
                   type="button"
                   aria-label="Add hero"
-                  onClick={() => openPicker(i)}
+                  {...onPress(() => openPicker(i))}
                   className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted"
                 >
                   +
@@ -580,9 +580,9 @@ function BanSlot({ label, hero, onPick }: { label: "Us" | "Them"; hero: string; 
     <div className={cx("relative flex items-center gap-2 rounded-lg border py-1 pr-1 pl-2", label === "Us" ? TINT.us : TINT.them)}>
       <Ban size={14} className="shrink-0 text-sub" />
       {hero ? (
-        <button type="button" title={hero} onClick={() => setOpen(!open)} className="rounded-md"><Portrait hero={hero} size={30} /></button>
+        <button type="button" title={hero} {...onPress(() => setOpen(!open))} className="rounded-md"><Portrait hero={hero} size={30} /></button>
       ) : (
-        <button type="button" aria-label={`${label} ban`} onClick={() => setOpen(!open)} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
+        <button type="button" aria-label={`${label} ban`} {...onPress(() => setOpen(!open))} className="flex h-[30px] w-[30px] items-center justify-center rounded-md border border-dashed border-line text-[16px] text-faint hover:bg-muted">+</button>
       )}
       {open && <HeroPicker open onClose={() => setOpen(false)} onPick={onPick} onRemove={hero ? () => onPick("") : undefined} className="bottom-10 left-0" />}
     </div>

@@ -54,11 +54,29 @@ export function useArtOf() {
   };
 }
 
+/** Short blob address for an image stored as a data URL. Every element that shows map art copies the address
+ *  into its style, and with the image itself in there the first map picker took several times longer to open. */
+const blobs = new Map<string, { url: string; img: HTMLImageElement }>();
+function shortUrl(data: string): string {
+  const m = /^data:([^;,]+);base64,(.*)$/s.exec(data);
+  if (!m) return data;
+  let b = blobs.get(data);
+  if (!b) {
+    try {
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] }));
+      const img = new Image(); // kept, so the picture is already loaded when a tile first shows it
+      img.src = url;
+      blobs.set(data, (b = { url, img }));
+    } catch { return data; }
+  }
+  return b.url;
+}
+
 /** One style sheet holds every map's art, written once per config change. Tiles and banners only carry a class,
  *  so React never diffs or re-parses the large image data while pages open or panels slide. */
 export function ArtStyles() {
   const { cfg } = useStore();
-  const css = useMemo(() => cfg.maps.map((m, i) => (m.art ? `.art-${i}{--art:url("${m.art}")}` : "")).join(""), [cfg.maps]);
+  const css = useMemo(() => cfg.maps.map((m, i) => (m.art ? `.art-${i}{--art:url("${shortUrl(m.art)}")}` : "")).join(""), [cfg.maps]);
   return <style>{css}</style>;
 }
 const artClass = (maps: { name: string; art?: string }[], name: string) => {

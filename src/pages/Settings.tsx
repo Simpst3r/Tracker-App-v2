@@ -10,7 +10,7 @@ import { useKeepScroll, usePageState } from "../lib/pageState";
 import { noteRename } from "../lib/renames";
 import { capFirst } from "../lib/score";
 import { today } from "../lib/stats";
-import { useStore } from "../lib/store";
+import { useSaveState, useStore } from "../lib/store";
 import type { Config, Role, Scoring } from "../lib/types";
 import { uid } from "../lib/workbook";
 
@@ -621,7 +621,8 @@ function WorthRow({ on, onToggle, name, help, a, b }: { on: boolean; onToggle: (
 /* ---------------- Data & backups ---------------- */
 
 function DataTab() {
-  const { cfg, setCfg, file, data, createProfile, removeProfile, reloadProfile, flush, save } = useStore();
+  const { cfg, setCfg, file, data, createProfile, removeProfile, reloadProfile, flush } = useStore();
+  const save = useSaveState();
   const [dir, setDir] = useState("");
   const [backups, setBackups] = useState<be.BackupInfo[]>([]);
   const [msg, setMsg] = useState("");

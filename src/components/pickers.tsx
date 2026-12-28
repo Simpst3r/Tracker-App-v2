@@ -5,7 +5,7 @@ import { fmtRec, groupRec, views, type Rec } from "../lib/stats";
 import type { Role } from "../lib/types";
 import { ROLE_NAMES, shortMap } from "../lib/defaults";
 import { MapBanner, MapTag, ModeIcon, Portrait, RoleIcon } from "./art";
-import { cx, Input, Pct, Popover } from "./ui";
+import { cx, Input, onPress, Pct, Popover } from "./ui";
 
 /** Every hero and map picker is the same size whatever tab is open, so nothing jumps when switching. */
 export const PICKER_W = "w-[400px]";
@@ -171,7 +171,7 @@ export function MapPicker({ value, onPick, autoOpen = false }: { value: string; 
     <div className="relative min-w-0 flex-1">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        {...onPress(() => setOpen(!open))}
         className="flex h-[34px] w-full max-w-[230px] items-center rounded-md border border-line bg-card px-2.5 text-left hover:bg-muted"
       >
         {value ? <MapTag map={value} /> : <span className="text-faint">Pick a map</span>}
@@ -261,7 +261,7 @@ export function DatePicker({ value, onChange, icon }: { value: string; onChange:
     <div className="relative">
       <button
         type="button"
-        onClick={() => { setView(value.slice(0, 7)); setOpen(!open); }}
+        {...onPress(() => { setView(value.slice(0, 7)); setOpen(!open); })}
         className="flex h-[34px] w-full items-center justify-between rounded-md border border-line bg-card px-2.5 text-left hover:bg-muted"
       >
         <span>{fmtDate(value)}</span>
@@ -320,10 +320,10 @@ export function ComboInput({ value, onChange, options, placeholder, autoFocus, o
       <button
         type="button"
         aria-label="Show names"
-        onClick={() => setOpen(!open)}
+        {...onPress(() => setOpen(!open))}
         className="absolute top-0 right-0 flex h-full w-8 items-center justify-center text-sub hover:text-fg"
       >
-        <ChevronDown size={14} className={cx("transition-transform", open && "rotate-180")} />
+        <ChevronDown size={14} className={cx("transition-transform", open && list.length > 0 && "rotate-180")} />
       </button>
       <Popover open={open && list.length > 0} onClose={() => setOpen(false)} className="top-10 left-0 w-full">
         <div className="scroll-y flex max-h-[240px] flex-col">

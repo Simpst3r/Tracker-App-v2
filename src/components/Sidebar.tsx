@@ -1,11 +1,11 @@
 import { Ban, Check, ChevronsLeft, ClipboardList, LayoutDashboard, List, Phone, Plus, PlayCircle, Search, SlidersHorizontal, User, Users } from "lucide-react";
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
-import { useStore } from "../lib/store";
+import { useSaveState, useStore } from "../lib/store";
 import type { TeamData } from "../lib/types";
 import { newestFirst } from "../lib/stats";
 import { openSearch } from "../lib/pageState";
 import { abbreviate } from "./art";
-import { Button, cx, Input, Popover } from "./ui";
+import { Button, cx, Input, onPress, Popover } from "./ui";
 
 export type Page = "log" | "maps" | "players" | "comps" | "bans" | "partners" | "review" | "settings";
 
@@ -43,7 +43,8 @@ function ago(t?: number) {
 }
 
 export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) {
-  const { cfg, setCfg, data, file, profiles, openProfile, createProfile, save } = useStore();
+  const { cfg, setCfg, data, file, profiles, openProfile, createProfile } = useStore();
+  const save = useSaveState();
   const open = cfg.sidebarOpen;
   const [menu, setMenu] = useState(false);
   const [newName, setNewName] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
       <div className="relative">
         <button
           type="button"
-          onClick={() => setMenu(!menu)}
+          {...onPress(() => setMenu(!menu))}
           title={[team, event, file].filter(Boolean).join(" · ")}
           className="flex h-[46px] w-full items-center gap-2.5 overflow-hidden rounded-lg hover:bg-muted"
         >

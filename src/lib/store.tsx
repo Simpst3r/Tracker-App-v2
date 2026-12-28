@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as be from "./backend";
 import { defaultConfig } from "./defaults";
 import { defaultFilter, type Filter } from "./stats";
@@ -26,7 +26,6 @@ interface Store {
   dismissUndo: () => void;
   /** Writes anything not saved yet. False when the file could not be written. */
   flush: () => Promise<boolean>;
-  save: SaveState;
   filter: Filter;
   setFilter: (f: Filter) => void;
   openProfile: (file: string) => Promise<void>;
@@ -42,6 +41,14 @@ export const useStore = () => {
   if (!s) throw new Error("Store missing");
   return s;
 };
+/** Save progress changes three times per edit. It is kept apart so only the parts that show it draw again. */
+const SaveCtx = createContext<SaveState>({ kind: "idle" });
+export const useSaveState = () => useContext(SaveCtx);
+/** For big lists next to an editor: what is inside follows a moment later, in the background,
+ *  so a click or key in the editor never waits for the whole list to draw again. Children must be memoized. */
+export function Background({ children }: { children: ReactNode }) {
+  return <Ctx.Provider value={useDeferredValue(useStore())}>{children}</Ctx.Provider>;
+}
 /** For pages that only render with a team open. */
 export const useTeam = () => {
   const s = useStore();
@@ -241,9 +248,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }), [flush]);
 
   const value = useMemo<Store>(() => ({
-    ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, save, filter, setFilter,
+    ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, filter, setFilter,
     openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles,
-  }), [ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, save, filter, openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles]);
+  }), [ready, cfg, setCfg, profiles, file, data, update, remove, removeCfg, undo, dismissUndo, flush, filter, openProfile, createProfile, removeProfile, reloadProfile, refreshProfiles]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}><SaveCtx.Provider value={save}>{children}</SaveCtx.Provider></Ctx.Provider>;
 }
