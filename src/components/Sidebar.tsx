@@ -25,8 +25,11 @@ export function teamEvent(d: TeamData | null): string {
   return [...d.series].filter((s) => s.type === "Match" && s.tournament).sort((a, b) => b.date.localeCompare(a.date))[0]?.tournament ?? "";
 }
 
-/** Fits a short code on one line of the 40px badge. */
-const codeSize = (s: string) => (s.length <= 4 ? 13 : s.length === 5 ? 11.5 : s.length === 6 ? 10 : 8.5);
+/** Largest size, up to max, at which the code fits the 37px inside the badge. Goes by letter width: "OWCSO" needs far more room than "FLS6". */
+const codeSize = (s: string, max: number) => {
+  const em = [...s.toUpperCase()].reduce((a, c) => a + (/[MW]/.test(c) ? 1 : /[CDGHNOQU]/.test(c) ? 0.8 : /[IJ1]/.test(c) ? 0.5 : 0.72), 0);
+  return Math.min(max, Math.floor((36 / em) * 10) / 10);
+};
 
 function ago(t?: number) {
   if (!t) return "";
@@ -66,8 +69,8 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
         >
           {/* Collapsed, the codes are the whole label; expanded, the full names take over next to them. */}
           <span className="flex h-[46px] w-[39px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg border border-line bg-muted leading-none">
-            <span className="text-clip font-bold" style={{ fontSize: codeSize(teamCode) }}>{teamCode}</span>
-            {eventCode && <span className="text-clip font-semibold text-sub" style={{ fontSize: Math.min(10.5, codeSize(eventCode)) }}>{eventCode}</span>}
+            <span className="text-clip font-bold" style={{ fontSize: codeSize(teamCode, 13) }}>{teamCode}</span>
+            {eventCode && <span className="text-clip font-semibold text-sub" style={{ fontSize: codeSize(eventCode, 10.5) }}>{eventCode}</span>}
           </span>
           <span className={cx(fade, "flex w-[146px] flex-col items-start")}>
             <span className="w-full truncate text-left text-[13px] font-medium">{team}</span>
