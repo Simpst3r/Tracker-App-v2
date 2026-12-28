@@ -245,7 +245,7 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
 /** The app's one star: purple with a contrasting outline, so it reads on cards, tinted tiles and map art. */
 export function StarMark({ size, title }: { size?: number | string; title?: string }) {
-  const k = size ?? "1.15em";
+  const k = size ?? "1.3em";
   return (
     <svg width={k} height={k} viewBox="0 0 24 24" role="img" aria-label={title} className="star shrink-0 self-center">
       {title && <title>{title}</title>}
@@ -254,9 +254,10 @@ export function StarMark({ size, title }: { size?: number | string; title?: stri
   );
 }
 
-/** "16–8 (24)" */
+/** "16–8 (24)" in the main text color; faded like its win % when there are too few games. */
 export function RecText({ rec, className }: { rec: Rec; className?: string }) {
-  return <span className={cx("shrink-0 whitespace-nowrap text-sub", className)}>{fmtRec(rec)}</span>;
+  const few = useTone()(rec) === "faint";
+  return <span className={cx("shrink-0 whitespace-nowrap", few ? "text-sub" : "text-fg", className)}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {
