@@ -251,13 +251,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
   const comps = [...groupRec(vs, (v) => (ourStart(v.g).length === 5 ? lineupKey(ourStart(v.g)) : null)).entries()]
     .map(([k, r]) => ({ heroes: k.split(" · "), rec: r })).sort(byPct).slice(0, 3);
   const ourBans = [...groupRec(vs, (v) => v.g.ourBan || null).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(b.rec) - pct(a.rec)).slice(0, 5);
-  // Their bans and heroes we lose to come first, the ones with enough games ahead of one-offs; the rest follow from the lowest win %.
+  // Their bans we lose to come first, the ones with enough games ahead of one-offs; the rest follow from the lowest win %.
   const theirAll = [...groupRec(vs, (v) => v.g.theirBan || null).entries()].map(([hero, r]) => ({ hero, rec: r }));
   const lossRank = (r: Rec) => (pct(r) >= 50 ? 2 : r.n < cfg.legend.minGames ? 1 : 0);
   const lossFirst = (a: { rec: Rec }, b: { rec: Rec }) => lossRank(a.rec) - lossRank(b.rec) || byPctAsc(a, b);
   const theirBans = [...theirAll].sort(lossFirst).slice(0, 5);
   const facedAll = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, r]) => ({ hero, rec: r }));
-  const enemies = [...facedAll].sort(lossFirst).slice(0, 6);
+  const enemies = [...facedAll].sort((a, b) => b.rec.n - a.rec.n || byPctAsc(a, b)).slice(0, 6);
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -340,7 +340,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           </div>
         </Section>
         <Section title="Heroes faced here" sub="our win % · maps">
-          <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played, lowest win % first: our win % on the maps where we faced that hero"><Strip items={enemies} all={facedAll} /></div>
+          <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played, most faced first: our win % on the maps where we faced that hero"><Strip items={enemies} all={facedAll} /></div>
         </Section>
         <SeriesList vs={vs} />
       </div>
