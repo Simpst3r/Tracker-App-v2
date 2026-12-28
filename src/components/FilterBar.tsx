@@ -56,7 +56,7 @@ export function FilterBar({ showWorth = false, legend = true }: { showWorth?: bo
         <Button size="icon-sm" variant="ghost" title="Clear filters" aria-label="Clear filters" onClick={() => setFilter(defaultFilter())}><X size={14} /></Button>
       )}
       {/* Only whole items show: the last ones wrap out of sight when there is less room. */}
-      {legend && <div className="flex h-5 min-w-0 flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-4 overflow-hidden text-[12px] leading-5 whitespace-nowrap text-sub">
+      {legend && <div className="flex h-5 min-w-0 flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-4 overflow-hidden text-[12px] leading-5 whitespace-nowrap text-sub opacity-60 transition-opacity duration-150 hover:opacity-100">
         <Sw cls="bg-[var(--tile-good)] border-[color:var(--tile-good-line)]" label={`${L.green}%+`} />
         <Sw cls="bg-[var(--tile-mid)] border-[color:var(--tile-mid-line)]" label={`${L.yellow}–${L.green - 1}%`} />
         <Sw cls="bg-[var(--tile-bad)] border-[color:var(--tile-bad-line)]" label={`Under ${L.yellow}%`} />
@@ -64,7 +64,7 @@ export function FilterBar({ showWorth = false, legend = true }: { showWorth?: bo
           <span className="font-medium text-bad" title="Red text on a map tile says why it is worth a look">Worth a look</span>
         )}
         <span className="flex items-center gap-1" title="The most games played in each list: up to 2, or 1 in a short list"><StarMark size={14} />Most played</span>
-        <span className="text-faint">Faded = under {L.minGames}</span>
+        <span>Faded = under {L.minGames}</span>
       </div>}
     </div>
   );

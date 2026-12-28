@@ -37,7 +37,7 @@
   --portrait: #e4e4e7;
   --scrim: #0d9488;
   --match: #4f46e5;
-  --star: #9b5cff;
+  --star: #9333ea;
   --us: #1d4ed8;
   --us-bg: #eff6ff;
   --us-line: #dbeafe;
@@ -82,7 +82,7 @@
   --portrait: #27272a;
   --scrim: #2bb3a3;
   --match: #818cf8;
-  --star: #b56cff;
+  --star: #c084fc;
   --us: #93c5fd;
   --us-bg: #0b1730;
   --us-line: #1e3a6e;
@@ -127,7 +127,7 @@
    resizes during a panel slide only clips the image instead of rescaling it every frame. */
 /* Dark on both ends, so the name on the left and the numbers on the right stay readable; the art shows in the middle. */
 .art-tile { background: linear-gradient(90deg, rgba(9,9,11,.88), rgba(9,9,11,.62) 45%, rgba(9,9,11,.86)), var(--art) center / 360px auto no-repeat, #18181b; }
-.art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.25)), var(--art) center / cover; }
+.art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.72) 45%, rgba(24,24,27,.45)), var(--art) center / cover; }
 /* With a win % on it, the right side is dark too. */
 .rated .art-banner { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.7)), var(--art) center / cover; }
 .art-none { background: linear-gradient(90deg, rgba(24,24,27,.85), rgba(24,24,27,.35)), repeating-linear-gradient(135deg,#a1a1aa 0 6px,#d4d4d8 6px 12px); }
@@ -136,13 +136,13 @@
 .on-art {
   --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.76); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
-  --star: #b56cff;
+  --star: #c084fc;
   /* Result borders read clearly over art: full-strength colors at normal width. */
   --tile-good-line: rgba(34,197,94,.85); --tile-mid-line: rgba(234,179,8,.85); --tile-bad-line: rgba(239,68,68,.85); --tile-draw-line: rgba(212,212,216,.75); --line: rgba(255,255,255,.18);
   color: var(--fg);
   text-shadow: 0 1px 2px rgba(0,0,0,.85);
 }
-.star path { fill: var(--star); stroke: #000; stroke-width: 3.6; stroke-linejoin: round; paint-order: stroke; }
+.star path { fill: var(--star); stroke: #000; stroke-width: 2; stroke-linejoin: round; paint-order: stroke; }
 
 /* Chips in a color picked in Settings. Dark mode lightens the text so every color stays readable. */
 .tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 33%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }

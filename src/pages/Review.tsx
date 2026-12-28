@@ -135,7 +135,7 @@ function Panel({ r, onClose }: { r: Review; onClose: () => void }) {
           </Select>
         </div>
         <div className="flex flex-col gap-2 border-t border-line pt-3">
-          <Label>Notes · {r.notes.length}</Label>
+          <Label title>Notes · {r.notes.length}</Label>
           {r.notes.map((n) => (
             <div key={n.id} className="group flex flex-col gap-1 rounded-lg border border-line p-2.5">
               <div className="flex items-center gap-2 text-[12px]">

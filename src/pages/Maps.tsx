@@ -59,8 +59,9 @@ export function MapsPage() {
             </Card>
           </div>
         </div>
-        <SidePanel open={!!sel} width={440}>
-          {sel && <MapPanel key={sel} map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
+        {/* A map the filters leave out closes its panel; it is back when the filters allow it again. */}
+        <SidePanel open={!!sel && byMap.has(sel)} width={440}>
+          {sel && byMap.has(sel) && <MapPanel key={sel} map={sel} vs={byMap.get(sel) ?? []} onClose={() => setSel(null)} />}
         </SidePanel>
       </div>
     </>
@@ -82,7 +83,7 @@ function TypeRecord({ label, rec, series }: { label: string; rec: Rec; series: S
               type="button"
               title={`${s.opponent || "No opponent"} · ${fmtDate(s.date)} · series ${{ W: "won", L: "lost", D: "drawn" }[sc.res || "D"]}`}
               onClick={() => openSeries(s.id)}
-              className={cx("lift press flex h-[22px] shrink-0 items-center rounded-md border px-1.5 text-[11px] font-semibold", sc.res === "W" ? "border-good-line bg-good-bg text-good" : sc.res === "L" ? "border-bad-line bg-bad-bg text-bad" : "border-line bg-muted text-fg2")}
+              className={cx("lift press flex h-[22px] shrink-0 items-center rounded-md px-1 text-[12px] font-medium hover:bg-muted", sc.res === "W" ? "text-good" : sc.res === "L" ? "text-bad" : "text-sub")}
             >
               {sc.w}–{sc.l}{sc.d ? `–${sc.d}` : ""}
             </button>
@@ -205,7 +206,7 @@ export function Section({ title, sub, children }: { title: string; sub?: string;
   return (
     <div className="flex flex-col gap-2 border-t border-line py-2.5 pr-1.5 pl-4">
       <div className="flex h-5 items-center justify-between">
-        <Label>{title}</Label>
+        <Label title>{title}</Label>
         {sub && <span className="text-[11px] text-faint">{sub}</span>}
       </div>
       {children}
@@ -250,11 +251,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
   const comps = [...groupRec(vs, (v) => (ourStart(v.g).length === 5 ? lineupKey(ourStart(v.g)) : null)).entries()]
     .map(([k, r]) => ({ heroes: k.split(" · "), rec: r })).sort(byPct).slice(0, 3);
   const ourBans = [...groupRec(vs, (v) => v.g.ourBan || null).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(b.rec) - pct(a.rec)).slice(0, 5);
-  // Their bans we lose to come first, the ones with enough games ahead of one-offs; the rest follow from the lowest win %.
+  // Their bans and heroes we lose to come first, the ones with enough games ahead of one-offs; the rest follow from the lowest win %.
   const theirAll = [...groupRec(vs, (v) => v.g.theirBan || null).entries()].map(([hero, r]) => ({ hero, rec: r }));
   const lossRank = (r: Rec) => (pct(r) >= 50 ? 2 : r.n < cfg.legend.minGames ? 1 : 0);
-  const theirBans = [...theirAll].sort((a, b) => lossRank(a.rec) - lossRank(b.rec) || byPctAsc(a, b)).slice(0, 5);
-  const enemies = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, r]) => ({ hero, rec: r })).sort((a, b) => b.rec.n - a.rec.n || pct(a.rec) - pct(b.rec)).slice(0, 6);
+  const lossFirst = (a: { rec: Rec }, b: { rec: Rec }) => lossRank(a.rec) - lossRank(b.rec) || byPctAsc(a, b);
+  const theirBans = [...theirAll].sort(lossFirst).slice(0, 5);
+  const facedAll = [...groupRec(vs, (v) => enemyHeroes(v.g)).entries()].map(([hero, r]) => ({ hero, rec: r }));
+  const enemies = [...facedAll].sort(lossFirst).slice(0, 6);
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -337,7 +340,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           </div>
         </Section>
         <Section title="Heroes faced here" sub="our win % · maps">
-          <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played"><Strip items={enemies} /></div>
+          <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played, lowest win % first: our win % on the maps where we faced that hero"><Strip items={enemies} all={facedAll} /></div>
         </Section>
         <SeriesList vs={vs} />
       </div>

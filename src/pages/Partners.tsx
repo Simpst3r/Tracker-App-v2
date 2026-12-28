@@ -141,7 +141,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           set={(fn) => edit((x) => fn(x.tags))} drop={(i, v) => removeRow(`Removed ${v}`, (x) => { x.tags.splice(i, 1); })} />
         <div className="flex flex-col gap-1.5">
           <div className="flex h-7 items-center justify-between">
-            <Label>Roster</Label>
+            <Label title>Roster</Label>
             <Button size="sm" variant="ghost" onClick={() => edit((x) => { ensure(x); x.players.push({ name: "", role: "" }); })}><Plus size={13} />Add more</Button>
           </div>
           {(p.players.length ? p.players : [{ name: "", role: "" as const }]).map((pl, i) => (
@@ -156,7 +156,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           ))}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Recent</Label>
+          <Label title>Recent</Label>
           {recent.map((s) => {
             const sc = seriesScore(gamesOf(data, s.id));
             return (
@@ -169,7 +169,7 @@ function TeamCard({ p, onClose }: { p: Partner; onClose: () => void }) {
           {!recent.length && <Empty className="h-10 text-[12px]">{NOTHING}</Empty>}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Notes</Label>
+          <Label title>Notes</Label>
           <textarea
             value={p.note}
             onChange={(e) => edit((x) => (x.note = e.target.value))}
@@ -194,7 +194,7 @@ function StringList({ label, values, placeholder, mono, copyAll, set, drop }: {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex h-7 items-center justify-between">
-        <Label>{label}</Label>
+        <Label title>{label}</Label>
         <span className="flex items-center gap-1">
           {copyAll && values.filter((x) => x.trim()).length > 1 && <CopyButton text={values.map((x) => x.trim()).filter(Boolean).join("\n")} label="Copy all" title={`Copy every ${label.toLowerCase()}, one per line`} />}
           <Button size="sm" variant="ghost" onClick={() => set((l) => { ensure(l); l.push(""); })}><Plus size={13} />Add more</Button>

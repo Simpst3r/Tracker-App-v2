@@ -195,7 +195,7 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
             {e.compId
               ? <Input value={e.name} onChange={(ev) => editComp((c) => (c.name = ev.target.value))} className="-ml-[5px] h-[30px] w-[220px] border-transparent px-1 text-[16px] font-semibold hover:border-line" />
               : <h2 className={cx("m-0 text-[16px] font-semibold", !e.all && "text-sub")}>{e.all ? e.name : "Unnamed lineup"}</h2>}
-            <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={e.rec} /> · <Pct rec={e.rec} /></p>
+            <p className="m-0 flex items-center gap-1 text-[13px] text-sub"><RecText rec={e.rec} />{e.rec.n > 0 && " · "}<Pct rec={e.rec} /></p>
           </div>
         </div>
         {e.compId

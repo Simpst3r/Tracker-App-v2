@@ -20,6 +20,8 @@ export function BansPage() {
   const pick = (k: string) => setSel(sel === k ? null : k);
   const [side, hero] = sel ? [sel.slice(0, sel.indexOf(":")) as Side, sel.slice(sel.indexOf(":") + 1)] : ["us" as Side, ""];
   const picked = sel ? vs.filter((v) => (side === "us" ? v.g.ourBan : v.g.theirBan) === hero) : [];
+  // A ban the filters leave out closes its panel.
+  const open = !!sel && record(picked).n > 0;
   const roleOf = new Map(cfg.heroes.map((h) => [h.name, h.role]));
   const usGroups = byRole(ours, roleOf), themGroups = byRole(theirs, roleOf);
   const ids = [["us", usGroups], ["them", themGroups]].flatMap(([k, gs]) => (gs as Group[]).flatMap((g) => g.rows.map((r) => `${k}:${r.hero}`)));
@@ -33,8 +35,8 @@ export function BansPage() {
           <BanTable side="us" sub="Best win % first" groups={usGroups} sel={sel} onPick={pick} />
           <BanTable side="them" sub="Worst win % first" groups={themGroups} sel={sel} onPick={pick} />
         </div>
-        <SidePanel open={!!sel} width={440}>
-          {sel && <BanPanel key={sel} side={side} hero={hero} vs={picked} onClose={() => setSel(null)} />}
+        <SidePanel open={open} width={440}>
+          {open && <BanPanel key={sel} side={side} hero={hero} vs={picked} onClose={() => setSel(null)} />}
         </SidePanel>
       </div>
     </>

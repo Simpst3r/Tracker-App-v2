@@ -111,8 +111,9 @@ export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>
   return <input className={withOwn(cx("h-[34px] rounded-md border border-line bg-card px-2.5 text-[13px] text-fg placeholder:text-faint disabled:opacity-50", !sized && "w-full"), className)} {...p} />;
 }
 
-export function Label({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cx("text-[12px] font-medium text-sub", className)}>{children}</span>;
+/** `title` = the heading of a panel section, brighter than a field label so sections are easy to find. */
+export function Label({ children, className, title }: { children: ReactNode; className?: string; title?: boolean }) {
+  return <span className={cx("text-[12px]", title ? "font-semibold text-fg" : "font-medium text-sub", className)}>{children}</span>;
 }
 
 /** Floating panel, drawn over the whole page (portal) so no card or scroll area can clip it.
@@ -251,19 +252,20 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
-/** The app's one star: purple with a contrasting outline, so it reads on cards, tinted tiles and map art. */
+/** The app's one star: the same rounded shape as the other icons, purple with a thin black outline so it reads on cards, tinted tiles and map art. */
 export function StarMark({ size, title }: { size?: number | string; title?: string }) {
   const k = size ?? "1.3em";
   return (
-    <svg width={k} height={k} viewBox="0 0 24 24" role="img" aria-label={title} className="star shrink-0 self-center">
+    <svg width={k} height={k} viewBox="0 0 24 24" role="img" aria-label={title} className="star -my-1 shrink-0 self-center">
       {title && <title>{title}</title>}
-      <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.580 1.110 6.470L12 17.450 6.190 20.500l1.110-6.470L2.600 9.450l6.500-.95z" />
+      <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />
     </svg>
   );
 }
 
 /** "16–8 (24)", always quieter than the win % next to it. */
 export function RecText({ rec, className }: { rec: Rec; className?: string }) {
+  if (!rec.n) return null; // nothing played: the win % already shows a dash
   return <span className={cx("shrink-0 whitespace-nowrap font-normal text-sub", className)}>{fmtRec(rec)}</span>;
 }
 
