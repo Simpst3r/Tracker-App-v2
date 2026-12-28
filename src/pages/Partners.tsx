@@ -69,7 +69,7 @@ export function PartnersPage() {
                       <td>{p.rating ? <span className={cx("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px] font-medium", RATING_CLS[p.rating])}>{p.rating}</span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{p.skill || "–"}</td>
                       <td className="n">{st?.scrims ?? 0}</td>
-                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><RecText rec={st.maps} noTop /><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
+                      <td className="n">{st?.maps.n ? <span className="flex justify-end gap-2"><RecText rec={st.maps} /><Pct rec={st.maps} /></span> : <span className="text-faint">–</span>}</td>
                       <td className="text-fg2">{st?.last ? fmtDate(st.last, false) : "–"}</td>
                       <td className="text-sub">{wide ? p.note : ""}</td>
                     </tr>

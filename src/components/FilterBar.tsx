@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useMemo } from "react";
 import { useTeam } from "../lib/store";
 import { defaultFilter } from "../lib/stats";
-import { Button, cx, Input, Select, TOP_TEXT } from "./ui";
+import { Button, cx, Input, Select, StarMark } from "./ui";
 
 export function FilterBar({ showWorth = false, legend = true }: { showWorth?: boolean; legend?: boolean }) {
   const { cfg, data, filter: f, setFilter } = useTeam();
@@ -62,7 +62,7 @@ export function FilterBar({ showWorth = false, legend = true }: { showWorth?: bo
         {showWorth && (
           <span className="font-medium text-bad" title="Red text on a map tile says why it is worth a look">Worth a look</span>
         )}
-        <span className={TOP_TEXT} title="In each list, the 2 records with the most games played">Most played</span>
+        <span className="flex items-center gap-1" title="In each list, the 2 records with the most games played"><StarMark size={14} />Most played</span>
         <span className="text-faint">Faded = under {L.minGames}</span>
       </div>}
     </div>

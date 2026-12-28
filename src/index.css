@@ -37,8 +37,8 @@
   --portrait: #e4e4e7;
   --scrim: #0d9488;
   --match: #4f46e5;
-  --top-a: #6d28d9;
-  --top-b: #a78bfa;
+  --star: #8b5cf6;
+  --star-line: #4c1d95;
   --us: #1d4ed8;
   --us-bg: #eff6ff;
   --us-line: #dbeafe;
@@ -83,8 +83,8 @@
   --portrait: #27272a;
   --scrim: #2bb3a3;
   --match: #818cf8;
-  --top-a: #a855f7;
-  --top-b: #f5f3ff;
+  --star: #a855f7;
+  --star-line: #f3e8ff;
   --us: #93c5fd;
   --us-bg: #0b1730;
   --us-line: #1e3a6e;
@@ -137,14 +137,14 @@
 .on-art {
   --fg: #fff; --fg2: #f4f4f5; --sub: rgba(255,255,255,.72); --faint: rgba(255,255,255,.6);
   --good: #4ade80; --mid: #facc15; --bad: #f87171;
-  --top-a: #b57bff; --top-b: #f3e8ff;
+  --star: #a855f7; --star-line: #f3e8ff;
   /* Result borders read clearly over art: full-strength colors at normal width. */
   --tile-good-line: rgba(34,197,94,.85); --tile-mid-line: rgba(234,179,8,.85); --tile-bad-line: rgba(239,68,68,.85); --tile-draw-line: rgba(212,212,216,.75); --line: rgba(255,255,255,.18);
   color: var(--fg);
   text-shadow: 0 1px 2px rgba(0,0,0,.85);
 }
-/* Clear type cannot take a text shadow, so the most-played numbers get the same edge from a filter. */
-.on-art .bg-clip-text { text-shadow: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.95)); }
+.star path { fill: var(--star); stroke: var(--star-line); stroke-width: 2.2; stroke-linejoin: round; paint-order: stroke; }
+.on-art .star { filter: drop-shadow(0 1px 1px rgba(0,0,0,.9)); }
 
 /* Chips in a color picked in Settings. Dark mode lightens the text so every color stays readable. */
 .tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 33%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }

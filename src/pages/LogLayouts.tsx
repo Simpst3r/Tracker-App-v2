@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { ModeIcon, useMapDef, useTileArt } from "../components/art";
 import { fmtDate } from "../components/pickers";
 import { ReplayCode, ScoreText, useScoring } from "../components/ScoreDetail";
-import { cx, resTile, ResultChip, TagChip } from "../components/ui";
+import { cx, resTile, ResultChip, StarMark, TagChip } from "../components/ui";
 import { shortMap } from "../lib/defaults";
 import { gamesOf } from "../lib/entry";
 import { scoreShort as scoreLine } from "../lib/score";
@@ -23,7 +23,7 @@ export function FavStar({ s }: { s: Series }) {
       onClick={(e) => { e.stopPropagation(); update((d) => { const x = d.series.find((y) => y.id === s.id); if (x) x.favorite = !x.favorite; }); }}
       className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-muted"
     >
-      <Star size={15} className={s.favorite ? "fill-amber-400 text-amber-400" : "text-faint"} />
+      {s.favorite ? <StarMark size={17} /> : <Star size={15} className="text-faint" />}
     </button>
   );
 }

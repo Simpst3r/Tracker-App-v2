@@ -4,7 +4,7 @@ import { MapBanner, MapTag, Portrait, RoleIcon } from "../components/art";
 import { boardColumns, ModeBoard } from "../components/Board";
 import { FilterBar } from "../components/FilterBar";
 import { fmtDate } from "../components/pickers";
-import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup, topCut, TOP_TEXT, toneText, useTone } from "../components/ui";
+import { Button, Card, cx, Empty, Label, Nothing, PageHead, PanelHead, Pct, RecText, ResultChip, Select, SidePanel, TagChip, TopGroup } from "../components/ui";
 import {
   applyFilter, byPct, enemyHeroes, fmtRec, groupRec, lineupKey, objectives, ourStart, pct, record, views, weekStart, weeklyTrend, worthFlags, rangeStart, today, trendStep, type TrendPoint,
   seriesPasses, seriesScore, type Rec, type View,
@@ -211,21 +211,23 @@ export function Section({ title, sub, children }: { title: string; sub?: string;
   );
 }
 
-/** Portrait strip: hero, count, our win %. */
-export function Strip({ items, compact }: { items: { hero: string; rec: Rec }[]; compact?: boolean }) {
-  const tone = useTone();
-  const cut = topCut(items.map((e) => e.rec.n));
+/** Portrait strip: hero, our win % (star = most played here), count. `wide` puts the numbers beside the portrait. */
+export function Strip({ items, wide }: { items: { hero: string; rec: Rec }[]; wide?: boolean }) {
   if (!items.length) return <Nothing />;
   return (
-    <div className={cx("flex", compact ? "gap-[3px]" : "gap-2")}>
-      {items.map((e) => (
-        <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5", compact ? "w-[34px]" : "w-[52px]")}>
-          <Portrait hero={e.hero} size={compact ? 30 : 36} />
-          <span className={cx("text-[11px]", e.rec.n >= cut ? TOP_TEXT : "text-sub")}>{e.rec.n}×</span>
-          <span className={cx("text-[11px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
-        </div>
-      ))}
-    </div>
+    <TopGroup recs={items.map((e) => e.rec)}>
+      <div className={cx("grid", wide ? "grid-cols-5 gap-1" : "grid-cols-6 gap-1")}>
+        {items.map((e) => (
+          <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex min-w-0 items-center", wide ? "gap-1" : "flex-col gap-0.5")}>
+            <Portrait hero={e.hero} size={wide ? 24 : 36} />
+            <span className={cx("flex flex-col leading-tight", wide ? "items-start" : "items-center")}>
+              <Pct rec={e.rec} className="text-[11px]" />
+              <span className="text-[11px] text-sub">{e.rec.n}×</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </TopGroup>
   );
 }
 
@@ -314,7 +316,7 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
         <Section title="Comps here">
           <TopGroup recs={comps.map((c) => c.rec)}>
           {comps.length ? comps.map((c) => (
-            <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
+            <div key={c.heroes.join()} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_58px] items-center gap-2">
               <span className="flex gap-1">{c.heroes.map((h) => <Portrait key={h} hero={h} size={26} />)}</span>
               <RecText rec={c.rec} className="text-[12px]" />
               <Pct rec={c.rec} className="text-right" />
@@ -322,13 +324,13 @@ function MapPanel({ map, vs, onClose }: { map: string; vs: View[]; onClose: () =
           )) : <Nothing />}
           </TopGroup>
         </Section>
-        <Section title="Bans" sub="times · win %">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="min-w-0 rounded-lg border border-us-line bg-us-bg p-1.5" title="Our bans"><Strip items={ourBans} compact /></div>
-            <div className="min-w-0 rounded-lg border border-them-line bg-them-bg p-1.5" title="Their bans"><Strip items={theirBans} compact /></div>
+        <Section title="Bans" sub="win % · times">
+          <div className="flex flex-col gap-1.5">
+            <div className="min-w-0 rounded-lg border border-us-line bg-us-bg p-1.5" title="Our bans"><Strip items={ourBans} wide /></div>
+            <div className="min-w-0 rounded-lg border border-them-line bg-them-bg p-1.5" title="Their bans"><Strip items={theirBans} wide /></div>
           </div>
         </Section>
-        <Section title="Heroes faced here" sub="maps · win %">
+        <Section title="Heroes faced here" sub="win % · maps">
           <div className="rounded-lg border border-them-line bg-them-bg p-1.5" title="Heroes they played"><Strip items={enemies} /></div>
         </Section>
         <SeriesList vs={vs} />

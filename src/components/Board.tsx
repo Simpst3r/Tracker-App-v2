@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useTeam } from "../lib/store";
-import { byPct, enemyHeroes, fmtRec, groupRec, pct, record, type Flag, type Rec, type View } from "../lib/stats";
+import { byPct, enemyHeroes, fmtRec, groupRec, record, type Flag, type Rec, type View } from "../lib/stats";
 import { ROLE_NAMES } from "../lib/defaults";
 import type { ModeDef, Role } from "../lib/types";
 import { ModeIcon, Portrait, RoleIcon, useArtOf } from "./art";
-import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneText, toneTile, useTone } from "./ui";
+import { cx, Empty, NOTHING, Pct, RecText, TopGroup, ALWAYS_PLAYED, SEL_TILE, toneTile, useTone } from "./ui";
 
 /** One map: name, win % and record on a tile outlined by result. Same tile on every page. */
 function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; flags: Flag[]; active: boolean; onClick: () => void }) {
@@ -17,11 +17,11 @@ function MapTile({ map, rec, flags, active, onClick }: { map: string; rec: Rec; 
       onClick={onClick}
       style={art.style}
       title={flags.length ? `${map} · Worth a look: ${flags.map((f) => f.text).join(", ")}` : map}
-      className={cx("lift press flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
+      className={cx("lift press flex h-[50px] flex-col justify-center gap-0.5 rounded-lg border px-2 py-1 text-left", toneTile[tn], art.className, active && SEL_TILE)}
     >
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-1.5">
         <span className={cx("min-w-0 flex-1 truncate font-medium", tn === "faint" && "text-sub")}>{map}</span>
-        <span className={cx("shrink-0 font-semibold", toneText[tn])}>{rec.n ? `${pct(rec)}%` : "–"}</span>
+        <Pct rec={rec} />
       </span>
       <span className="flex items-center gap-2 text-[11px]">
         <span className="min-w-0 flex-1 truncate font-medium text-bad">
@@ -56,12 +56,12 @@ export function ModeBoard({ vs, sel, onPick, flagsOf }: { vs: View[]; sel: strin
         {columns.map((c) => (
           <div key={c.mode.name} className="flex min-w-0 flex-col gap-2">
             <div className="flex h-[40px] flex-col justify-center border-b border-line pb-2 leading-tight">
-              <div className="flex items-center gap-2">
-                <ModeIcon mode={c.mode.name} size={22} />
+              <div className="flex items-center gap-[5px]">
+                <ModeIcon mode={c.mode.name} size={20} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{c.mode.name}</span>
-                <Pct rec={c.rec} className="text-[15px]" />
+                <Pct rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[13px]" />
               </div>
-              <div className="flex justify-end"><RecText rec={c.rec} noTop={c.mode.name === ALWAYS_PLAYED} className="text-[11px]" /></div>
+              <div className="flex justify-end"><RecText rec={c.rec} className="text-[11px]" /></div>
             </div>
             <TopGroup recs={c.tiles.map((t) => t.rec)}>
               {c.tiles.map((t) => (
@@ -101,7 +101,7 @@ export function MatchupGrid({ vs }: { vs: View[] }) {
             {g.items.map((e) => (
               <div key={e.hero} title={`${e.hero} · ${fmtRec(e.rec)}`} className={cx("flex flex-col items-center gap-0.5 rounded-lg border py-1.5", toneTile[tone(e.rec)])}>
                 <Portrait hero={e.hero} size={32} />
-                <span className={cx("text-[12px] font-semibold", toneText[tone(e.rec)])}>{pct(e.rec)}%</span>
+                <Pct rec={e.rec} className="text-[12px]" />
                 <RecText rec={e.rec} className="text-[10px]" />
               </div>
             ))}

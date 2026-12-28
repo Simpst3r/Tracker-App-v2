@@ -55,7 +55,7 @@ function BanPanel({ side, hero, vs, onClose }: { side: Side; hero: string; vs: V
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className={side === "us" ? "bg-us-bg" : "bg-them-bg"}>
         <PanelHead
-          title={<span className="flex items-center gap-2.5"><Portrait hero={hero} size={38} /><span className="flex flex-col gap-1"><span className="text-[16px] leading-tight font-semibold">{hero}</span><span className="flex items-center gap-1.5 text-[12px] text-sub"><Ban size={12} /><RecText rec={rec} noTop /><Pct rec={rec} /></span></span></span>}
+          title={<span className="flex items-center gap-2.5"><Portrait hero={hero} size={38} /><span className="flex flex-col gap-1"><span className="text-[16px] leading-tight font-semibold">{hero}</span><span className="flex items-center gap-1.5 text-[12px] text-sub"><Ban size={12} /><RecText rec={rec} /><Pct rec={rec} /></span></span></span>}
           onClose={onClose}
         />
       </div>
@@ -64,7 +64,7 @@ function BanPanel({ side, hero, vs, onClose }: { side: Side; hero: string; vs: V
           {maps.length ? (
             <TopGroup recs={maps.map((m) => m.rec)}>
               {maps.map((m) => (
-                <div key={m.map} className="grid h-7 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2">
+                <div key={m.map} className="grid h-7 grid-cols-[minmax(0,1fr)_auto_58px] items-center gap-2">
                   <MapTag map={m.map} />
                   <RecText rec={m.rec} className="text-[12px]" />
                   <Pct rec={m.rec} className="text-right" />
@@ -92,7 +92,7 @@ function BanTable({ side, sub, groups, sel, onPick }: { side: Side; sub: string;
       />
       <div ref={scroll} className="scroll-fit min-h-0">
         <table className="t">
-          <colgroup><col /><col style={{ width: 62 }} /><col style={{ width: 112 }} /><col style={{ width: 70 }} /></colgroup>
+          <colgroup><col /><col style={{ width: 58 }} /><col style={{ width: 126 }} /><col style={{ width: 86 }} /></colgroup>
           <thead><tr><th>Hero</th><th className="n">Times</th><th className="n">Record</th><th className="n">Win %</th></tr></thead>
           <tbody>
             {groups.map((g) => (

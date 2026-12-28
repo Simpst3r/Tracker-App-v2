@@ -210,20 +210,21 @@ export function useTone() {
   return (r: Rec) => tone(r, cfg);
 }
 
-/** "68%" colored by the legend. */
-export function Pct({ rec, className }: { rec: Rec; className?: string }) {
+/** "68%" colored by the legend, with the star to its left when it is one of the most-played in its list. */
+export function Pct({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
   const t = useTone()(rec);
+  const isTop = useIsTop()(rec.n) && !noTop;
   // Vital numbers never shrink or get an ellipsis; names next to them give way instead.
   if (!rec.n) return <span className={cx("shrink-0 text-faint", className)}>–</span>;
-  return <span className={cx("shrink-0 font-semibold", toneText[t], className)}>{pct(rec)}%</span>;
+  return <span className={cx("inline-flex shrink-0 items-baseline justify-end gap-[3px] font-semibold", toneText[t], className)}>{isTop && <StarMark title="Most played in this list" />}{pct(rec)}%</span>;
 }
 
 /** Side tint: blue box = Us, orange box = Them. Used instead of the words. */
 export const TINT = { us: "border-us-line bg-us-bg", them: "border-them-line bg-them-bg" } as const;
 
 /* ---------- most-played highlight ----------
- * In every list, the 2 records with the most games played get the same purple-to-white gradient
- * on their text. Wrap a list in <TopGroup recs={...}> and every RecText inside checks itself. */
+ * In every list, the 2 records with the most games played get a star left of their win %.
+ * Wrap a list in <TopGroup recs={...}> and every Pct inside checks itself. */
 const TopCtx = createContext<number>(Infinity);
 export const TOP_N = 2;
 /** Every series opens on this mode, so its header never gets the most-played highlight. */
@@ -242,14 +243,20 @@ export function TopGroup({ recs, children }: { recs: (Rec | number)[]; children:
   return <TopCtx.Provider value={cut}>{children}</TopCtx.Provider>;
 }
 export const useIsTop = () => { const cut = useContext(TopCtx); return (n: number) => n > 0 && n >= cut; };
-/** Purple fading to white across the text. It is fully white by 80%, because records end in a thin ")" that hides the last bit.
- *  w-fit keeps the gradient box exactly as wide as the text, even inside a flex column. */
-export const TOP_TEXT = "inline-block w-fit bg-[linear-gradient(90deg,var(--top-a),var(--top-a)_5%,var(--top-b)_80%)] bg-clip-text text-transparent font-semibold";
+/** The app's one star: purple with a contrasting outline, so it reads on cards, tinted tiles and map art. */
+export function StarMark({ size, title }: { size?: number | string; title?: string }) {
+  const k = size ?? "1.15em";
+  return (
+    <svg width={k} height={k} viewBox="0 0 24 24" role="img" aria-label={title} className="star shrink-0 self-center">
+      {title && <title>{title}</title>}
+      <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.580 1.110 6.470L12 17.450 6.190 20.500l1.110-6.470L2.600 9.450l6.500-.95z" />
+    </svg>
+  );
+}
 
-/** "16–8 (24)". Gradient text when it is one of the most-played in its list. */
-export function RecText({ rec, className, noTop }: { rec: Rec; className?: string; noTop?: boolean }) {
-  const isTop = useIsTop()(rec.n) && !noTop;
-  return <span className={cx("shrink-0 whitespace-nowrap", isTop ? TOP_TEXT : "text-sub", className)} title={isTop ? "Most played in this list" : undefined}>{fmtRec(rec)}</span>;
+/** "16–8 (24)" */
+export function RecText({ rec, className }: { rec: Rec; className?: string }) {
+  return <span className={cx("shrink-0 whitespace-nowrap text-sub", className)}>{fmtRec(rec)}</span>;
 }
 
 export function ResultChip({ res, text, className }: { res: "W" | "L" | "D" | "" | "live"; text?: string; className?: string }) {
