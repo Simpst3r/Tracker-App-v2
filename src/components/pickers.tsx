@@ -90,9 +90,9 @@ export function HeroPicker({ open, onClose, onPick, role, onRemove, className }:
  *  Without cover it opens under its trigger at a fixed size (comp swaps).
  *  Clicking a picked hero again takes it out. Portraits are sized so the biggest role (usually Damage)
  *  fits without scrolling, and every role uses that same size. */
-export function LineupPicker({ open, onClose, role, title, heroes, onChange, exclude = [], cover, max = 3, className }: {
+export function LineupPicker({ open, onClose, role, title, heroes, onChange, cover, max = 3, className }: {
   open: boolean; onClose: () => void; role: Role; title: string; heroes: string[]; onChange: (heroes: string[]) => void;
-  exclude?: string[]; cover?: RefObject<HTMLElement | null>; max?: number; className?: string;
+  cover?: RefObject<HTMLElement | null>; max?: number; className?: string;
 }) {
   const { cfg } = useStore();
   const most = Math.max(1, ...(["T", "D", "S"] as const).map((x) => cfg.heroes.filter((h) => h.role === x).length));
@@ -123,7 +123,7 @@ export function LineupPicker({ open, onClose, role, title, heroes, onChange, exc
         <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${fit.cols}, ${fit.size + 4}px)` }}>
           {list.map((h) => {
             const at = heroes.indexOf(h.name);
-            const off = at < 0 && (exclude.includes(h.name) || heroes.length >= max);
+            const off = at < 0 && heroes.length >= max;
             return (
               <button
                 key={h.name}
@@ -295,12 +295,14 @@ export function DatePicker({ value, onChange, icon }: { value: string; onChange:
   );
 }
 
-/** Text box with suggestions (opponent names). The chevron toggles the list; typing filters it; Enter takes the first match. */
+/** Text box with suggestions (opponent names). The chevron toggles the list; typing filters it.
+ *  Enter keeps what was typed; ↓ and ↑ move to a suggestion first, and Enter then takes that one. */
 export function ComboInput({ value, onChange, options, placeholder, autoFocus, onFocus, onBlur }: {
   onFocus?: FocusEventHandler; onBlur?: FocusEventHandler; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; autoFocus?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const n = norm(value);
+  const [at, setAt] = useState(-1);
   const list = options.filter((o) => norm(o).includes(n) && o !== value).slice(0, 12);
   return (
     <div className="relative">
@@ -310,9 +312,15 @@ export function ComboInput({ value, onChange, options, placeholder, autoFocus, o
         autoFocus={autoFocus}
         onFocus={onFocus}
         onBlur={onBlur}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setAt(-1); }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && open && list[0]) { e.preventDefault(); onChange(list[0]); setOpen(false); }
+          if (e.key === "Enter" && open) { e.preventDefault(); if (list[at]) onChange(list[at]); setOpen(false); }
+          if ((e.key === "ArrowDown" || e.key === "ArrowUp") && list.length) {
+            e.preventDefault();
+            const from = open ? at : -1;
+            setAt(e.key === "ArrowDown" ? Math.min(from + 1, list.length - 1) : Math.max(from - 1, -1));
+            setOpen(true);
+          }
           if (e.key === "Escape") setOpen(false);
         }}
         className="pr-8"
@@ -320,15 +328,15 @@ export function ComboInput({ value, onChange, options, placeholder, autoFocus, o
       <button
         type="button"
         aria-label="Show names"
-        {...onPress(() => setOpen(!open))}
+        {...onPress(() => { setAt(-1); setOpen(!open); })}
         className="absolute top-0 right-0 flex h-full w-8 items-center justify-center text-sub hover:text-fg"
       >
         <ChevronDown size={14} className={cx("transition-transform", open && list.length > 0 && "rotate-180")} />
       </button>
       <Popover open={open && list.length > 0} onClose={() => setOpen(false)} className="top-10 left-0 w-full">
         <div className="scroll-y flex max-h-[240px] flex-col">
-          {list.map((o) => (
-            <button key={o} type="button" onClick={() => { onChange(o); setOpen(false); }} className="flex h-8 shrink-0 items-center truncate rounded-md px-2 text-left hover:bg-muted">
+          {list.map((o, i) => (
+            <button key={o} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} type="button" onClick={() => { onChange(o); setOpen(false); }} className={cx("flex h-8 shrink-0 items-center truncate rounded-md px-2 text-left hover:bg-muted", i === at && "bg-muted font-medium")}>
               {o}
             </button>
           ))}

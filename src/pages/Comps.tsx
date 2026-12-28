@@ -136,7 +136,6 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                 const core = e.heroes[i];
                 const role = (core && roleOf.get(core)) || slotRole;
                 const alts = e.swaps[i] ?? [];
-                const inComp = [...e.heroes, ...e.swaps.flat()];
                 return (
                   <span key={spot} className="relative flex min-w-9 flex-col items-center gap-1">
                     <button type="button" {...onPress(() => { const s = i < 0 ? firstFree(slotRole) : spot; setPick(pick?.i === s && pick.k === -1 ? null : { i: s, k: -1 }); })} aria-label="Change hero" title={core}>
@@ -167,7 +166,6 @@ function Detail({ e, onName }: { e: Entry; onName: (heroes: string[]) => void })
                         max={4}
                         title={ROLE_NAMES[role]}
                         heroes={core ? [core, ...alts] : []}
-                        exclude={inComp.filter((h) => h !== core && !alts.includes(h))}
                         onClose={() => setPick(null)}
                         onChange={(hs) => {
                           // The rest of the role moves up when a hero is taken out, so the empty spot is the last one filled.
